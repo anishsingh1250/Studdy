@@ -15,7 +15,7 @@ import {
   startSession,
 } from "@/lib/auth";
 import { bumpConfig, getSettings, getStudent, saveSettings, seedOwner } from "@/lib/data";
-import { AI_PROVIDERS, AVATARS, providerInfo, RULE_PRESETS, ruleTargetFor, type AiProvider, type Settings } from "@/lib/catalog";
+import { AI_PROVIDERS, AVATARS, COURSES, providerInfo, RULE_PRESETS, ruleTargetFor, type AiProvider, type Settings } from "@/lib/catalog";
 import { clearDemo, seedDemo } from "@/lib/demo";
 import { aiFor, describeAiError, isKeyProblem, listModels, summarizeDay } from "@/lib/ai";
 import { dayFacts } from "@/lib/facts";
@@ -80,8 +80,8 @@ export async function createStudent(_: FormState, fd: FormData): Promise<FormSta
   const avatar = AVATARS.includes(s(fd, "avatar")) ? s(fd, "avatar") : AVATARS[0];
   const id = crypto.randomUUID();
   await q(
-    "INSERT INTO students (id, owner_id, name, avatar, grade, daily_goal_min, timezone) VALUES ($1,$2,$3,$4,$5,$6,$7)",
-    [id, user.id, name.slice(0, 40), avatar, s(fd, "grade").slice(0, 40) || null, Math.round(n(fd, "goalHours", 0.5, 14, 4) * 60), s(fd, "timezone") || "Asia/Kolkata"],
+    "INSERT INTO students (id, owner_id, name, avatar, grade, daily_goal_min, timezone, course) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+    [id, user.id, name.slice(0, 40), avatar, s(fd, "grade").slice(0, 40) || null, Math.round(n(fd, "goalHours", 0.5, 14, 4) * 60), s(fd, "timezone") || "Asia/Kolkata", COURSES.some((c) => c.id === s(fd, "course")) ? s(fd, "course") : "school"],
   );
   refresh();
   redirect(`/dashboard/devices?student=${id}`);
@@ -92,13 +92,14 @@ export async function updateStudent(_: FormState, fd: FormData): Promise<FormSta
   const st = await getStudent(user.id, s(fd, "id"));
   if (!st) return { error: "Student not found." };
   const avatar = AVATARS.includes(s(fd, "avatar")) ? s(fd, "avatar") : st.avatar;
-  await q("UPDATE students SET name = $1, avatar = $2, grade = $3, daily_goal_min = $4, leaderboard = $5 WHERE id = $6", [
+  await q("UPDATE students SET name = $1, avatar = $2, grade = $3, daily_goal_min = $4, leaderboard = $5, course = $7 WHERE id = $6", [
     s(fd, "name").slice(0, 40) || st.name,
     avatar,
     s(fd, "grade").slice(0, 40) || null,
     Math.round(n(fd, "goalHours", 0.5, 14, st.daily_goal_min / 60) * 60),
     on(fd, "leaderboard"),
     st.id,
+    COURSES.some((c) => c.id === s(fd, "course")) ? s(fd, "course") : st.course,
   ]);
   await bumpConfig(user.id);
   refresh();

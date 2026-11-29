@@ -17,7 +17,7 @@ import {
   writeSummary,
   type FormState,
 } from "@/app/actions";
-import { AI_PROVIDERS, AVATARS, TAG_LABELS, type Settings } from "@/lib/catalog";
+import { AI_PROVIDERS, AVATARS, COURSES, TAG_LABELS, type Settings } from "@/lib/catalog";
 import { Button, Field, Notice, Toggle } from "./ui";
 
 function Status({ state }: { state: FormState }) {
@@ -80,10 +80,19 @@ export function NewStudentForm() {
         <Field label="Student's name">
           <input name="name" className="field" placeholder="Aarav" required />
         </Field>
-        <Field label="Class or exam" hint="Optional, shows on the leaderboard.">
-          <input name="grade" className="field" placeholder="Class 11, JEE" />
+        <Field label="Studies" hint="Studdy's quizzes and AI follow this.">
+          <select name="course" className="field" defaultValue="school">
+            {COURSES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
         </Field>
       </div>
+      <Field label="Class, year or branch" hint="Optional, e.g. Class 11, 2nd year CSE. Shows on the leaderboard.">
+        <input name="grade" className="field" placeholder="2nd year, CSE" />
+      </Field>
       <AvatarPicker />
       <Field label="Daily study goal (hours)">
         <input name="goalHours" type="number" step="0.5" min="0.5" max="14" defaultValue={4} className="field max-w-[140px]" />
@@ -97,17 +106,26 @@ export function NewStudentForm() {
 export function EditStudentForm({
   student,
 }: {
-  student: { id: string; name: string; avatar: string; grade: string | null; daily_goal_min: number; leaderboard: boolean };
+  student: { id: string; name: string; avatar: string; grade: string | null; daily_goal_min: number; leaderboard: boolean; course: string };
 }) {
   const [state, action, pending] = useActionState(updateStudent, undefined);
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="id" value={student.id} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name">
           <input name="name" className="field" defaultValue={student.name} />
         </Field>
-        <Field label="Class or exam">
+        <Field label="Studies">
+          <select name="course" className="field" defaultValue={student.course}>
+            {COURSES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Class, year or branch">
           <input name="grade" className="field" defaultValue={student.grade ?? ""} />
         </Field>
         <Field label="Daily goal (hours)">

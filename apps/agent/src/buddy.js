@@ -40,6 +40,32 @@ const QUIZ = [
   { q: "Riddle! The more you take, the more you leave behind. What am I?", options: ["Footsteps", "Time", "Money"], answer: 0, explain: "Footsteps 👣" },
 ];
 
+const CS_QUIZ = [
+  { q: "Quick quiz! Time complexity of binary search?", options: ["O(n)", "O(log n)", "O(n log n)"], answer: 1, explain: "It halves the range every step." },
+  { q: "Quick quiz! Which data structure works LIFO?", options: ["Queue", "Stack", "Heap"], answer: 1, explain: "Last in, first out: a stack." },
+  { q: "Quick quiz! Which SQL keyword removes duplicate rows?", options: ["UNIQUE", "DISTINCT", "GROUP"], answer: 1, explain: "SELECT DISTINCT …" },
+  { q: "Quick quiz! Which OSI layer does IP work at?", options: ["Transport", "Network", "Data link"], answer: 1, explain: "IP is layer 3, the network layer." },
+  { q: "Quick quiz! Average time to look up a key in a hash table?", options: ["O(1)", "O(log n)", "O(n)"], answer: 0, explain: "Constant on average; O(n) in the worst case." },
+  { q: "Quick quiz! Which is NOT an OOP pillar?", options: ["Encapsulation", "Compilation", "Polymorphism"], answer: 1, explain: "The pillars: encapsulation, abstraction, inheritance, polymorphism." },
+  { q: "Quick quiz! A deadlock needs which of these?", options: ["Circular wait", "Paging", "Caching"], answer: 0, explain: "Plus mutual exclusion, hold and wait, no preemption." },
+  { q: "Quick quiz! Worst case of quicksort?", options: ["O(n log n)", "O(n²)", "O(n)"], answer: 1, explain: "When pivots keep landing at the ends." },
+  { q: "Quick quiz! Which normal form removes partial dependencies?", options: ["1NF", "2NF", "3NF"], answer: 1, explain: "2NF: no non-key column depends on part of a key." },
+  { q: "Quick quiz! In Python, len([1, [2, 3], 4]) is…", options: ["3", "4", "2"], answer: 0, explain: "The inner list counts as one item." },
+  { q: "Quick quiz! Which protocol gives reliable, ordered delivery?", options: ["UDP", "TCP", "ICMP"], answer: 1, explain: "TCP has acks and retransmission." },
+  { q: "Quick quiz! Dijkstra's algorithm fails with…", options: ["Negative edge weights", "Cycles", "Large graphs"], answer: 0, explain: "Use Bellman-Ford for those." },
+];
+
+const COMMERCE_QUIZ = [
+  { q: "Quick quiz! Assets = Liabilities + …?", options: ["Revenue", "Capital", "Expenses"], answer: 1, explain: "The accounting equation." },
+  { q: "Quick quiz! GST in India stands for…", options: ["Goods and Services Tax", "General Sales Tax", "Gross State Tax"], answer: 0, explain: "Introduced in 2017." },
+  { q: "Quick quiz! Demand usually falls when price…", options: ["Falls", "Rises", "Stays the same"], answer: 1, explain: "The law of demand." },
+  { q: "Quick quiz! Depreciation is recorded on…", options: ["Fixed assets", "Cash", "Creditors"], answer: 0, explain: "Assets lose value over time." },
+];
+
+const RIDDLES = QUIZ.filter((q) => q.q.startsWith("Riddle"));
+const TRACKS = { cs: [...CS_QUIZ, ...RIDDLES], commerce: [...COMMERCE_QUIZ, ...RIDDLES], school: QUIZ };
+const COURSE_TRACK = { school: "school", jee: "school", neet: "school", btech: "cs", bca: "cs", mca: "cs", msc: "cs", bsc: "cs", commerce: "commerce", other: "school" };
+
 const STUDY_CHEERS = [
   "You're doing great! Keep that focus going 💪",
   "Brain gains loading… 🧠✨",
@@ -78,6 +104,12 @@ export class Buddy {
     return { sounds: true, chatty: true, nudgeMin: 30, ...(this.getConfig()?.settings?.fun ?? {}) };
   }
 
+  /** Quiz questions that match what the student studies. */
+  quiz() {
+    const course = this.getConfig()?.student?.course ?? "school";
+    return pick(TRACKS[COURSE_TRACK[course] ?? "school"]);
+  }
+
   gap() {
     return (5 + Math.random() * 5) * 60_000;
   }
@@ -99,7 +131,7 @@ export class Buddy {
     // Going idle / coming back
     if (s.state === "idle" && this.prevState && this.prevState !== "idle" && now - this.idleAskedAt > 10 * 60_000) {
       this.idleAskedAt = now;
-      const q = pick(QUIZ);
+      const q = this.quiz();
       this.say(`${pick(IDLE_ASK)} ${q.q}`, "idle", "ping", { quiz: q });
     } else if (this.prevState === "idle" && s.state !== "idle" && s.state !== "study") {
       this.say(pick(WELCOME), "happy", "pop");
@@ -134,7 +166,7 @@ export class Buddy {
         else this.say(pick(STUDY_CHEERS), "happy", "chirp");
       } else if (s.state !== "idle") {
         if (Math.random() < 0.55) {
-          const q = pick(QUIZ);
+          const q = this.quiz();
           this.say(q.q, "happy", "chirp", { quiz: q });
         } else this.say(pick(FACTS), "happy", "chirp");
       }

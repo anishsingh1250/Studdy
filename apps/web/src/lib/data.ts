@@ -10,6 +10,7 @@ export type Student = {
   grade: string | null;
   daily_goal_min: number;
   timezone: string;
+  course: string;
   leaderboard: boolean;
   is_demo: boolean;
   created_at: Date;
@@ -88,7 +89,10 @@ export async function seedOwner(ownerId: string) {
     JSON.stringify(DEFAULT_SETTINGS),
   ]);
   const existing = await q1<{ n: number }>("SELECT count(*)::int AS n FROM rules WHERE owner_id = $1", [ownerId]);
-  if (existing && existing.n > 0) return;
+  if (existing && existing.n > 0) {
+    await addMissingPresets(ownerId);
+    return;
+  }
   for (const p of RULE_PRESETS) {
     await q(
       `INSERT INTO rules (id, owner_id, name, category, tag, match_type, pattern, title_includes, idle_timeout_sec, priority, enabled, preset_key)
@@ -108,6 +112,21 @@ export async function seedOwner(ownerId: string) {
       ],
     );
   }
+}
+
+const NEW_PRESETS = ["gfg", "leetcode", "nptel", "coursera", "udemy", "w3", "hackerrank", "codechef"];
+
+/** New built-in sources (e.g. college sites) reach families that signed up earlier. */
+async function addMissingPresets(ownerId: string) {
+  const have = new Set((await q<{ preset_key: string }>("SELECT preset_key FROM rules WHERE owner_id = $1 AND preset_key IS NOT NULL", [ownerId])).map((r) => r.preset_key));
+  for (const p of RULE_PRESETS) {
+    if (have.has(p.key) || !NEW_PRESETS.includes(p.key)) continue;
+    await q(
+      `INSERT INTO rules (id, owner_id, name, category, tag, match_type, pattern, priority, enabled, preset_key) VALUES ($1,$2,$3,$4,$5,$6,$7,0,true,$8)`,
+      [crypto.randomUUID(), ownerId, p.name, p.category, p.tag, p.match_type, p.pattern, p.key],
+    );
+  }
+  await bumpConfig(ownerId);
 }
 
 export async function listStudents(ownerId: string) {
@@ -186,6 +205,7 @@ export async function agentConfig(student: Student) {
       name: student.name,
       avatar: student.avatar,
       dailyGoalMin: student.daily_goal_min,
+      course: student.course ?? "school",
       timezone: student.timezone,
     },
     rules: rules.map((r) => ({

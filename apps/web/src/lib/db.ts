@@ -161,6 +161,7 @@ CREATE TABLE IF NOT EXISTS ai_verdicts (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (owner_id, key)
 );
+ALTER TABLE students ADD COLUMN IF NOT EXISTS course text NOT NULL DEFAULT 'school';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled boolean NOT NULL DEFAULT false;
 UPDATE users SET is_admin = true
@@ -175,7 +176,7 @@ CREATE TABLE IF NOT EXISTS ai_summaries (
 );
 `;
 // Bump when SCHEMA changes so a running dev server applies it without a restart.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 async function createDb(): Promise<Db> {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;

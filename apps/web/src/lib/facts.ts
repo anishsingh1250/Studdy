@@ -1,5 +1,5 @@
 import { q } from "./db";
-import { BADGES, STATES, type BadgeKey, type State } from "./catalog";
+import { BADGES, courseLabel, STATES, type BadgeKey, type State } from "./catalog";
 import { daySummary, progressFor } from "./stats";
 import { fmtClock, fmtDate, fmtDuration } from "./time";
 import type { Student } from "./data";
@@ -23,7 +23,7 @@ export async function chatFacts(student: Student, snap: AgentSnapshot = {}) {
   const waste = day.bySource.filter((r) => r.state === "distraction").slice(0, 4);
   const stateLabel = snap.state && snap.state in STATES ? STATES[snap.state as State].label : "unknown";
   return [
-    `Name: ${student.name}${student.grade ? ` (${student.grade})` : ""}. Local time: ${fmtClock(new Date(), student.timezone)}.`,
+    `Name: ${student.name}. Studies: ${courseLabel(student.course)}${student.grade ? ` (${student.grade})` : ""}. Local time: ${fmtClock(new Date(), student.timezone)}.`,
     `Daily goal: ${d(goal)}. Studied today: ${d(day.focus)}, which is ${goal ? Math.round((day.focus / goal) * 100) : 0}% of the goal.`,
     `Rest of today: productive ${d(day.totals.productive)}, wasted ${d(day.totals.distraction)} (scrolling feeds ${d(day.scrolling)}), other apps ${d(day.totals.neutral)}, idle ${d(day.totals.idle)}.`,
     study.length ? `Study by source today: ${study.map((r) => `${r.label} ${d(r.seconds)}`).join(", ")}.` : "No study yet today.",

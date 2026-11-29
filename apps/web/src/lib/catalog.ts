@@ -140,7 +140,7 @@ export type RulePreset = {
 };
 
 const STUDY_WORDS =
-  "lecture, class, lesson, physics, chemistry, maths, math, biology, jee, neet, cbse, ncert, one shot, chapter, tutorial, pw, physics wallah, unacademy, notes, revision, solution";
+  "lecture, class, lesson, physics, chemistry, maths, math, biology, jee, neet, cbse, ncert, one shot, chapter, tutorial, pw, physics wallah, unacademy, notes, revision, solution, dsa, data structures, algorithm, java, python, c++, programming, coding, dbms, sql, operating system, computer networks, oops, machine learning, semester, university, gate, nptel, full course, crash course, exam";
 
 export const RULE_PRESETS: RulePreset[] = [
   // Study
@@ -149,6 +149,14 @@ export const RULE_PRESETS: RulePreset[] = [
   { key: "tutedude", name: "TuteDude", category: "study", tag: "video", match_type: "domain", pattern: "tutedude.com" },
   { key: "unacademy", name: "Unacademy", category: "study", tag: "video", match_type: "domain", pattern: "unacademy.com" },
   { key: "khan", name: "Khan Academy", category: "study", tag: "video", match_type: "domain", pattern: "khanacademy.org" },
+  { key: "gfg", name: "GeeksforGeeks", category: "study", tag: "reading", match_type: "domain", pattern: "geeksforgeeks.org" },
+  { key: "leetcode", name: "LeetCode", category: "study", tag: "coding", match_type: "domain", pattern: "leetcode.com" },
+  { key: "nptel", name: "NPTEL / Swayam", category: "study", tag: "video", match_type: "domain", pattern: "nptel.ac.in, swayam.gov.in" },
+  { key: "coursera", name: "Coursera", category: "study", tag: "video", match_type: "domain", pattern: "coursera.org" },
+  { key: "udemy", name: "Udemy", category: "study", tag: "video", match_type: "domain", pattern: "udemy.com" },
+  { key: "w3", name: "W3Schools", category: "study", tag: "reading", match_type: "domain", pattern: "w3schools.com" },
+  { key: "hackerrank", name: "HackerRank", category: "study", tag: "coding", match_type: "domain", pattern: "hackerrank.com" },
+  { key: "codechef", name: "CodeChef / Codeforces", category: "study", tag: "coding", match_type: "domain", pattern: "codechef.com, codeforces.com" },
   { key: "classroom", name: "Google Classroom", category: "study", tag: "reading", match_type: "domain", pattern: "classroom.google.com" },
   { key: "pdf", name: "PDF notes", category: "study", tag: "reading", match_type: "pdf", pattern: "" },
   {
@@ -204,4 +212,19 @@ export function ruleTargetFor(v: { key: string; app: string | null; domain: stri
   return null;
 }
 
-export const AVATARS =["🦊", "🐼", "🦉", "🐯", "🐸", "🐙", "🦄", "🐧", "🐨", "🦁", "🐳", "🐝"];
+/** What the student studies: picks Studdy's quiz questions and gives the AI context. */
+export const COURSES: { id: string; label: string }[] = [
+  { id: "school", label: "School (Class 6 to 12)" },
+  { id: "jee", label: "JEE preparation" },
+  { id: "neet", label: "NEET preparation" },
+  { id: "btech", label: "BTech / BE" },
+  { id: "bca", label: "BCA" },
+  { id: "mca", label: "MCA" },
+  { id: "msc", label: "MSc" },
+  { id: "bsc", label: "BSc" },
+  { id: "commerce", label: "BCom / BBA / commerce" },
+  { id: "other", label: "Something else" },
+];
+export const courseLabel = (id: string) => COURSES.find((c) => c.id === id)?.label ?? "Student";
+
+export const AVATARS = ["🦊", "🐼", "🦉", "🐯", "🐸", "🐙", "🦄", "🐧", "🐨", "🦁", "🐳", "🐝"];

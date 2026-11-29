@@ -42,3 +42,4 @@ next-env.d.ts
 
 # Clocked local data (embedded database, uploads, auth secret)
 /.data
+.neon

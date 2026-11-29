@@ -34,7 +34,7 @@ export async function POST(req: Request) {
 
   try {
     const sources = await q<{ name: string }>("SELECT name FROM rules WHERE owner_id = $1 AND enabled AND category = 'study' ORDER BY priority DESC LIMIT 20", [owner]);
-    const fresh = await classifyWindows(ai, auth.student, sources.map((s) => s.name), missing);
+    const fresh = await classifyWindows(ai, { grade: [auth.student.course, auth.student.grade].filter(Boolean).join(", ") }, sources.map((s) => s.name), missing);
     for (const v of fresh) {
       const item = missing.find((m) => m.key === v.key)!;
       await q(
