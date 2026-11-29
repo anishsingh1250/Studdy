@@ -3,6 +3,23 @@ import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./db";
 import { getSettings } from "./data";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+// Neon Object Storage: credentials, endpoint and region come from the standard AWS_* env vars
+// that `neon deploy` pulls in. Path-style addressing is required.
+export const NEON_BUCKET = process.env.STUDDY_BUCKET ?? "uploads";
+export const neonStorageReady = () => !!(process.env.AWS_ENDPOINT_URL_S3 && process.env.AWS_ACCESS_KEY_ID);
+let s3: S3Client | null = null;
+const client = () => (s3 ??= new S3Client({ forcePathStyle: true }));
+
+export async function putNeonObject(key: string, data: ArrayBuffer, contentType: string) {
+  await client().send(new PutObjectCommand({ Bucket: NEON_BUCKET, Key: key, Body: Buffer.from(data), ContentType: contentType }));
+}
+
+export async function neonObjectUrl(key: string, expiresIn = 3600) {
+  return getSignedUrl(client(), new GetObjectCommand({ Bucket: NEON_BUCKET, Key: key }), { expiresIn });
+}
 
 /**
  * Where screenshots, recordings and timelapses go.

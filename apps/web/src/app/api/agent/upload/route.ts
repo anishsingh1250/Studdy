@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { q } from "@/lib/db";
 import { authDevice, date, num, str, unauthorized, uuidOrNull } from "@/lib/agent";
-import { saveLocalFile } from "@/lib/storage";
+import { neonStorageReady, putNeonObject, saveLocalFile } from "@/lib/storage";
 
 const KINDS = new Set(["screenshot", "recording", "timelapse"]);
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/webm": "webm", "video/mp4": "mp4" };
@@ -24,10 +24,16 @@ export async function POST(req: Request) {
   const mime = (file.type || "").split(";")[0];
   const ext = EXT[mime] ?? (kind === "screenshot" ? "jpg" : "webm");
   const id = uuidOrNull(meta.id) ?? crypto.randomUUID();
-  const rel = await saveLocalFile(auth.student.id, id, ext, await file.arrayBuffer());
+  // Hosted on Neon: keep the file in Neon Object Storage; locally without Neon: on disk.
+  const neon = neonStorageReady();
+  let rel: string;
+  if (neon) {
+    rel = `${auth.student.id}/${new Date().toISOString().slice(0, 10)}/${id}.${ext}`;
+    await putNeonObject(rel, await file.arrayBuffer(), mime || (kind === "screenshot" ? "image/jpeg" : "video/webm"));
+  } else rel = await saveLocalFile(auth.student.id, id, ext, await file.arrayBuffer());
   await q(
     `INSERT INTO media (id, student_id, device_id, session_id, kind, provider, url, public_id, bytes, duration_sec, captured_at, state, label)
-     VALUES ($1,$2,$3,$4,$5,'local',$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
+     VALUES ($1,$2,$3,$4,$5,'${neon ? "neon" : "local"}',$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
     [
       id,
       auth.student.id,

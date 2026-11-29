@@ -3,7 +3,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { q1 } from "@/lib/db";
 import { getUser } from "@/lib/auth";
-import { resolveLocalFile } from "@/lib/storage";
+import { neonObjectUrl, resolveLocalFile } from "@/lib/storage";
 import { UUID } from "@/lib/agent";
 
 const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4" };
@@ -19,6 +19,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     [id, user.id],
   );
   if (!m) return new Response("Not found", { status: 404 });
+  if (m.provider === "neon" && m.public_id) return Response.redirect(await neonObjectUrl(m.public_id), 302);
   if (m.provider !== "local") return Response.redirect(m.url, 302);
   if (!m.public_id) return new Response("Not found", { status: 404 });
 

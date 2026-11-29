@@ -10,7 +10,11 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/s3-request-presigner": "^3.1179.0",
     "@electric-sql/pglite": "^0.6.1",
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.18",
     "lucide-react": "^1.83.0",
