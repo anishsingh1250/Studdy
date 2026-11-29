@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+    <title>Set up Studdy</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      body {
+        padding: 44px 34px 28px;
+        user-select: text;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+      h1 {
+        font: 800 40px/0.95 var(--num);
+        margin: 0;
+      }
+      .lead {
+        color: var(--ink2);
+        font-size: 14px;
+        margin: 4px 0 0;
+      }
+      .card {
+        background: var(--sheet);
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 16px 18px;
+        margin-bottom: 14px;
+        box-shadow: 0 10px 24px -20px rgba(28, 35, 64, 0.4);
+      }
+      h2 {
+        font: 800 22px/1 var(--num);
+        margin: 0 0 10px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        margin: 10px 0 4px;
+      }
+      .code {
+        font: 700 30px/1 var(--num);
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        text-align: center;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .row:first-of-type {
+        border-top: 0;
+      }
+      .row .what {
+        flex: 1;
+        font-size: 13px;
+        color: var(--ink2);
+      }
+      .row .what b {
+        display: block;
+        color: var(--ink);
+        font-size: 14px;
+      }
+      .ok {
+        color: #1d6b31;
+        font-weight: 700;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .no {
+        color: var(--redpen);
+        font-weight: 700;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .msg {
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      .msg.err {
+        color: var(--redpen);
+      }
+      .msg.good {
+        color: #1d6b31;
+      }
+      .detect {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+      }
+      .detect .app {
+        font-weight: 700;
+      }
+      .detect .t {
+        color: var(--ink3);
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 330px;
+      }
+      .foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 6px;
+      }
+      .note {
+        font: 14px/1.3 var(--hand);
+        color: var(--ink2);
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body class="paper">
+    <div class="top drag">
+      <div id="pip"></div>
+      <div>
+        <h1>Set up Studdy</h1>
+        <p class="lead">Studdy lives in the menu bar and only counts real study time.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Connect to the parent dashboard</h2>
+      <div id="paired" hidden>
+        <p style="margin: 0" class="ok" id="paired-text"></p>
+        <button class="btn ghost" id="repair" style="margin-top: 10px">Pair with a different code</button>
+      </div>
+      <form id="pair">
+        <label for="server">Dashboard address</label>
+        <input id="server" placeholder="http://localhost:3000" />
+        <label for="code">Pairing code</label>
+        <input id="code" class="code" maxlength="6" placeholder="······" autocomplete="off" />
+        <div style="display: flex; gap: 8px; margin-top: 12px; align-items: center">
+          <button class="btn" type="submit" id="pair-btn">Pair this computer</button>
+          <span class="note">Get the code on the dashboard's Computers page.</span>
+        </div>
+        <div id="pair-msg" class="msg"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>2. Let Studdy see what's in front</h2>
+      <div class="row">
+        <div class="what"><b>Screen Recording</b>Reads window titles (which PDF, which video) and takes the optional screenshots.</div>
+        <span id="screen-st"></span>
+        <button class="btn ghost" id="screen-allow">Allow</button>
+      </div>
+      <div class="row">
+        <div class="what"><b>Accessibility</b>Reads the web address in Chrome, Safari, Edge, Brave and Arc.</div>
+        <span id="ax-st"></span>
+        <button class="btn ghost" id="ax-allow">Allow</button>
+      </div>
+      <div class="foot">
+        <span class="note" id="perm-note">macOS asks once. If you said no, switch Studdy on in System Settings.</span>
+        <button class="btn ghost" id="restart">Restart Studdy</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Check it works</h2>
+      <div class="detect" id="detect">Looking…</div>
+      <p class="note" style="margin: 10px 0 0">Switch to a study tab or PDF for a second, then come back here.</p>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; margin-top: 6px">
+      <button class="btn" id="done">Done, start Studdy</button>
+    </div>
+
+    <script src="pip.js"></script>
+    <script src="setup.js"></script>
+  </body>
+</html>

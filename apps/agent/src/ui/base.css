@@ -1,0 +1,138 @@
+/* Clocked agent — same tokens as the web dashboard: graph paper, ballpoint ink, five highlighters. */
+:root {
+  --paper: #f2f5f9;
+  --sheet: #ffffff;
+  --grid: #dbe3ee;
+  --rule: #c9d4e3;
+  --ink: #1c2340;
+  --ink2: #434c6e;
+  --ink3: #5f6788;
+  --study: #2c9f45;
+  --productive: #2b7fd0;
+  --wasted: #e04482;
+  --idle: #e0a800;
+  --other: #a7afbf;
+  --redpen: #d7322a;
+  --stamp: #4b3fc6;
+  --num: "DIN Condensed", "Futura", ui-rounded, system-ui, sans-serif;
+  --hand: "Chalkboard SE", "Comic Sans MS", ui-rounded, sans-serif;
+  --sans: -apple-system, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  font-family: var(--sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+body.paper {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--grid) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--grid) 70%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.num {
+  font-family: var(--num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.hand {
+  font-family: var(--hand);
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+.btn {
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.btn.ghost {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--stamp);
+  outline-offset: 2px;
+}
+input {
+  font: inherit;
+  color: var(--ink);
+  border: 1.5px solid var(--rule);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--sheet);
+  width: 100%;
+}
+.sw {
+  display: inline-block;
+  width: 16px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.s-study { background: var(--study); }
+.s-productive { background: var(--productive); }
+.s-distraction { background: var(--wasted) repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.42) 0 2px, transparent 2px 6px); }
+.s-neutral { background: var(--other) repeating-linear-gradient(135deg, rgba(28, 35, 64, 0.18) 0 1px, transparent 1px 5px); }
+.s-idle { background: var(--idle); }
+.s-paused { background: #c9ced8; }
+.drag {
+  -webkit-app-region: drag;
+}
+.nodrag {
+  -webkit-app-region: no-drag;
+}
+@keyframes pip-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes pip-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-3px) rotate(-5deg); }
+  40% { transform: translateX(3px) rotate(5deg); }
+  60% { transform: translateX(-2px) rotate(-2deg); }
+  80% { transform: translateX(2px) rotate(2deg); }
+}
+@keyframes pip-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes pip-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18) rotate(-6deg); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@keyframes sprout {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes boop {
+  0% { transform: scale(1); }
+  30% { transform: scale(0.86, 1.12); }
+  60% { transform: scale(1.1, 0.92); }
+  100% { transform: scale(1); }
+}

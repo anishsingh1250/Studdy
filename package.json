@@ -1,0 +1,11 @@
+{
+  "name": "studdy",
+  "private": true,
+  "description": "Studdy: the cute study buddy that counts only real study time. Next.js parent dashboard + Electron desktop agent.",
+  "scripts": {
+    "setup": "npm --prefix apps/web install && npm --prefix apps/agent install",
+    "web": "npm --prefix apps/web run dev",
+    "agent": "npm --prefix apps/agent run dev",
+    "agent:app": "npm --prefix apps/agent run package && npm --prefix apps/agent run open"
+  }
+}

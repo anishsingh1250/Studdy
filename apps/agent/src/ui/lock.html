@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+    <title>Parent controls</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      body {
+        height: 560px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      h1 {
+        font: 800 28px/1 var(--num);
+        margin: 6px 0 4px;
+      }
+      .why {
+        font-size: 13px;
+        color: var(--ink2);
+        margin: 0 0 10px;
+        min-height: 34px;
+      }
+      .dots {
+        display: flex;
+        gap: 10px;
+        margin: 6px 0 4px;
+        height: 16px;
+      }
+      .dots i {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid var(--ink);
+      }
+      .dots i.on {
+        background: var(--ink);
+      }
+      .err {
+        color: var(--redpen);
+        font: 15px var(--hand);
+        min-height: 20px;
+        margin: 2px 0 6px;
+      }
+      .pad {
+        display: grid;
+        grid-template-columns: repeat(3, 64px);
+        gap: 8px;
+      }
+      .pad button {
+        height: 50px;
+        border-radius: 12px;
+        border: 1px solid var(--rule);
+        background: var(--sheet);
+        font: 700 24px var(--num);
+        color: var(--ink);
+      }
+      .pad button:active {
+        background: #e3e9f1;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .chips button {
+        border: 1px solid var(--rule);
+        background: var(--sheet);
+        border-radius: 99px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .chips button.on {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      .menu {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+        margin-top: 6px;
+      }
+      .menu .btn {
+        width: 100%;
+      }
+      .cancel {
+        margin-top: auto;
+        border: 0;
+        background: none;
+        color: var(--ink2);
+        font-weight: 700;
+        padding: 8px;
+      }
+      .nopin {
+        font: 14px/1.35 var(--hand);
+        color: var(--redpen);
+        margin: 0 0 10px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body class="paper">
+    <div id="pip" class="drag"></div>
+    <h1 id="title">Parent controls</h1>
+    <p class="why" id="why"></p>
+    <p class="nopin" id="nopin" hidden>No parent PIN is set yet, so anyone can do this. Set one in the dashboard under Settings.</p>
+    <div class="chips" id="minutes" hidden>
+      <button data-m="15">15 min</button><button data-m="30" class="on">30 min</button><button data-m="60">1 hour</button><button data-m="120">2 hours</button>
+    </div>
+    <div id="entry">
+      <div class="dots" id="dots"></div>
+      <div class="err" id="err" role="alert"></div>
+      <div class="pad" id="pad"></div>
+    </div>
+    <div class="menu" id="menu" hidden>
+      <button class="btn" data-a="pause" data-min="30">Pause tracking for 30 minutes</button>
+      <button class="btn ghost" data-a="pause" data-min="60">Pause for 1 hour</button>
+      <button class="btn ghost" data-a="resume" id="resume-btn">Resume tracking now</button>
+      <button class="btn ghost" data-a="settings">Setup and permissions</button>
+      <button class="btn ghost" data-a="unpair">Unpair this computer</button>
+      <button class="btn ghost" data-a="quit" style="color: var(--redpen)">Quit Studdy</button>
+    </div>
+    <button class="cancel" id="cancel">Cancel</button>
+    <script src="pip.js"></script>
+    <script src="lock.js"></script>
+  </body>
+</html>

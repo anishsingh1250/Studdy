@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+/*
+  Clocked design tokens — a study desk at night, rendered on graph paper.
+  Ink is ballpoint blue-black. The five highlighters are the five states and never decoration.
+  Red pen is reserved for problems. Badges are rubber stamps.
+*/
+@theme inline {
+  --color-paper: #f2f5f9;
+  --color-sheet: #ffffff;
+  --color-grid: #dbe3ee;
+  --color-rule: #c9d4e3;
+  --color-ink: #1c2340;
+  --color-ink-2: #434c6e;
+  --color-ink-3: #5f6788;
+  --color-margin: #e9a2a8;
+  --color-redpen: #d7322a;
+  --color-stamp: #4b3fc6;
+
+  --color-study: #2c9f45;
+  --color-productive: #2b7fd0;
+  --color-wasted: #e04482;
+  --color-idle: #e0a800;
+  --color-other: #a7afbf;
+
+  --font-display: var(--font-shoulders), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-hand: var(--font-kalam), "Comic Sans MS", cursive;
+}
+
+:root {
+  color-scheme: light;
+  --hl-study: color-mix(in oklab, var(--color-study) 34%, transparent);
+  --hl-productive: color-mix(in oklab, var(--color-productive) 30%, transparent);
+  --hl-wasted: color-mix(in oklab, var(--color-wasted) 30%, transparent);
+  --hl-idle: color-mix(in oklab, var(--color-idle) 42%, transparent);
+  --hl-neutral: color-mix(in oklab, var(--color-other) 45%, transparent);
+  --hl-paused: color-mix(in oklab, var(--color-other) 30%, transparent);
+}
+
+html {
+  background: var(--color-paper);
+}
+
+body {
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--color-grid) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--color-grid) 70%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--hl-idle);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-stamp);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@layer components {
+  /* A highlighter swipe behind text. Set --hl to one of the state tints. */
+  .hl {
+    background-image: linear-gradient(
+      100deg,
+      transparent 0.15em,
+      var(--hl, var(--hl-idle)) 0.3em,
+      var(--hl, var(--hl-idle)) calc(100% - 0.3em),
+      transparent calc(100% - 0.12em)
+    );
+    background-size: 100% 62%;
+    background-position: 0 78%;
+    background-repeat: no-repeat;
+    padding: 0 0.18em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  /* White sheet laid on the graph paper. */
+  .sheet {
+    background: var(--color-sheet);
+    border: 1px solid var(--color-rule);
+    box-shadow:
+      0 1px 0 rgba(28, 35, 64, 0.04),
+      0 10px 24px -18px rgba(28, 35, 64, 0.35);
+  }
+
+  /* Notebook page: red margin line, times live in the margin. */
+  .margin-page {
+    position: relative;
+    padding-left: 5.5rem;
+  }
+  .margin-page::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4.5rem;
+    width: 1.5px;
+    background: var(--color-margin);
+  }
+  @media (max-width: 640px) {
+    .margin-page {
+      padding-left: 1rem;
+    }
+    .margin-page::before {
+      left: 0.25rem;
+    }
+  }
+
+  .ruled > * + * {
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .num {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+    letter-spacing: 0.01em;
+  }
+
+  /* Second cue for the state colours (colour-blind safe): wasted and other carry hatching. */
+  .tex-distraction {
+    background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.42) 0 2px, transparent 2px 6px);
+  }
+  .tex-neutral {
+    background-image: repeating-linear-gradient(135deg, rgba(28, 35, 64, 0.18) 0 1px, transparent 1px 5px);
+  }
+  .tex-paused {
+    background-image: repeating-linear-gradient(90deg, rgba(28, 35, 64, 0.12) 0 1px, transparent 1px 4px);
+  }
+
+  .stamp {
+    color: var(--color-stamp);
+    filter: url(#stamp-rough);
+  }
+
+  .field {
+    width: 100%;
+    border: 1.5px solid var(--color-rule);
+    background: var(--color-sheet);
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem;
+    font: inherit;
+    color: var(--color-ink);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-stamp);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-stamp) 18%, transparent);
+  }
+}
+
+@keyframes pip-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes pip-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes pip-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-3px) rotate(-4deg); }
+  40% { transform: translateX(3px) rotate(4deg); }
+  60% { transform: translateX(-2px) rotate(-2deg); }
+  80% { transform: translateX(2px) rotate(2deg); }
+}
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-study) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.live-dot {
+  animation: live-pulse 1.6s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+@keyframes sprout {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}

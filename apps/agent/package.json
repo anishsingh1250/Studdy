@@ -1,0 +1,73 @@
+{
+  "name": "studdy-agent",
+  "productName": "Studdy",
+  "version": "0.2.0",
+  "description": "Studdy: the cute study buddy that counts only real study time.",
+  "main": "src/main.js",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "electron .",
+    "icon": "node scripts/make-icon.mjs",
+    "package": "node scripts/make-icon.mjs && electron-builder --mac --dir -c.mac.target=dir -c.electronDist=node_modules/electron/dist && codesign --force --deep --sign - \"dist/mac-$(uname -m | sed s/x86_64/x64/)/Studdy.app\"",
+    "open": "open \"dist/mac-$(uname -m | sed s/x86_64/x64/)/Studdy.app\"",
+    "test": "node --experimental-test-module-mocks --test test/*.test.mjs",
+    "dist": "node scripts/make-icon.mjs && electron-builder --publish never"
+  },
+  "dependencies": {
+    "get-windows": "^10.0.0",
+    "koffi": "^3.3.8"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.studdy.agent",
+    "productName": "Studdy",
+    "asar": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "build/icon.png",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg"
+        },
+        {
+          "target": "zip"
+        }
+      ],
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSAppleEventsUsageDescription": "Studdy reads the address of the browser tab in front so it can tell study sites from distractions.",
+        "NSScreenCaptureUsageDescription": "Studdy reads window titles and takes the screenshots your parent turned on."
+      }
+    },
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Studdy-Setup-${version}.${ext}"
+    }
+  }
+}
