@@ -6,6 +6,8 @@ on:
 jobs:
   build:
     strategy:
+      # Build both installers even if one platform fails.
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
