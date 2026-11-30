@@ -8,7 +8,7 @@ const req = createRequire(`${AGENT}/main.js`);
 const electronMock = { powerMonitor: { getSystemIdleTime: () => 0 } };
 mock.module(pathToFileURL(req.resolve("electron")).href, { namedExports: electronMock });
 const windowsMock = { activeWindow: async () => globalThis.__win ?? null };
-mock.module(pathToFileURL(req.resolve("get-windows")).href, { namedExports: windowsMock });
+mock.module(pathToFileURL(`${AGENT}/window-source.js`).href, { namedExports: windowsMock });
 const { Tracker, aiKey } = await import(pathToFileURL(`${AGENT}/tracker.js`).href);
 const { classify, normalize } = await import(pathToFileURL(`${AGENT}/classifier.js`).href);
 
