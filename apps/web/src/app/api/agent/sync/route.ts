@@ -46,8 +46,12 @@ export async function POST(req: Request) {
   const now = Date.now();
   const accepted = { segments: 0, sessions: 0, awards: 0, events: 0 };
   // A parent can pause a child's tracking. While paused, nothing is saved; the device still checks in.
-  const pausedRow = await q1<{ paused: boolean }>("SELECT (paused_until IS NOT NULL AND paused_until > now()) AS paused FROM students WHERE id = $1", [student.id]);
+  const pausedRow = await q1<{ paused: boolean; until: Date | null }>(
+    "SELECT (paused_until IS NOT NULL AND paused_until > now()) AS paused, paused_until AS until FROM students WHERE id = $1",
+    [student.id],
+  );
   const paused = pausedRow?.paused === true;
+  const pausedUntil = paused && pausedRow?.until ? new Date(pausedRow.until).getTime() : null;
 
   // Saved several at a time: a big backlog (after a day offline) used to take longer than the app waits.
   await pool(paused ? [] : (body.segments ?? []).slice(0, 2000), 8, async (s) => {
@@ -166,6 +170,7 @@ export async function POST(req: Request) {
     ok: true,
     accepted,
     paused,
+    pausedUntil,
     configVersion: version,
     stats: {
       todayFocusSec: today.focus,

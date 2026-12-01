@@ -61,7 +61,10 @@ function render(s) {
   $("ledger").innerHTML = L.map(([k, n]) => `<div><span class="k"><span class="sw s-${k}"></span>${n}</span><span class="v num">${fmtDur(t.totals[k] || 0)}</span></div>`).join("");
 
   let html;
-  if (s.state === "paused") html = `<b>Tracking is paused</b> by a parent${s.pausedUntil ? ` until ${new Date(s.pausedUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.`;
+  if (s.state === "paused") {
+    const until = s.pausedUntil && s.pausedUntil < Date.now() + 365 * 86400_000 ? ` until ${new Date(s.pausedUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
+    html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>Tracking is paused</b>${until}.</span><button class="btn resume" data-resume>Resume now</button></div>`;
+  }
   else if (s.session) {
     const n = s.session.next;
     html = `<div style="display:flex;justify-content:space-between;align-items:baseline"><span>This session${s.label && s.state === "study" ? ` on <b>${esc(s.label)}</b>` : ""}</span><span class="big num">${fmtClock(s.session.focusSec)}</span></div>
@@ -113,6 +116,9 @@ $("ask").addEventListener("submit", (e) => {
 });
 for (const c of document.querySelectorAll(".chip")) c.addEventListener("click", () => ask(c.dataset.q));
 $("close").addEventListener("click", () => clocked.send("panel:hide"));
+$("session").addEventListener("click", (e) => {
+  if (e.target.closest("[data-resume]")) clocked.invoke("tracking:resume");
+});
 $("dash").addEventListener("click", () => clocked.invoke("dashboard:open", "dashboard"));
 $("board").addEventListener("click", () => clocked.invoke("dashboard:open", "leaderboard"));
 $("hide").addEventListener("click", () => clocked.invoke("pip:hide"));

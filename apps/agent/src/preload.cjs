@@ -17,6 +17,7 @@ const INVOKE = new Set([
   "lock:submit",
   "setup:done",
   "buddy:mute",
+  "tracking:resume",
   "recorder:result",
   "recorder:frame",
 ]);

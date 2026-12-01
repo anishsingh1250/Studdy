@@ -311,7 +311,9 @@ function boot() {
       tracker.event("paused", { minutes: m });
       tracker.say(`A parent paused tracking for ${m} minutes.`, "paused");
     } else if (action === "resume") {
-      store.set({ pausedUntil: null });
+      const remote = store.data.remotePause;
+      store.set({ pausedUntil: null, remotePause: false });
+      if (remote) sync.resumeRemote().catch(() => {});
       tracker.event("resumed", {});
       tracker.say("Tracking is back on.", "study");
     } else if (action === "quit") {
@@ -406,7 +408,7 @@ function boot() {
       { label: "Open parent dashboard", click: () => shell.openExternal(`${sync.base || DEFAULT_SERVER}/dashboard`) },
       { type: "separator" },
       paused
-        ? { label: "Resume tracking…", click: () => openLock("resume"), visible: sync.paired }
+        ? { label: "Resume tracking", click: () => performAction("resume"), visible: sync.paired }
         : { label: "Pause tracking…", click: () => openLock("pause"), visible: sync.paired },
       { label: "Setup and permissions…", click: () => (sync.paired ? openLock("settings") : showSetup()) },
       { type: "separator" },
@@ -511,6 +513,8 @@ function boot() {
   });
   ipcMain.handle("pip:hide", () => hidePip());
   ipcMain.handle("lock:open", (_e, action) => openLock(action));
+  // Resuming only turns recording back on, so it never needs the PIN.
+  ipcMain.handle("tracking:resume", () => performAction("resume"));
   ipcMain.handle("lock:get", () => ({ action: lockAction, hasPin: !!store.data.config?.settings?.pin, paused: (store.data.pausedUntil ?? 0) > Date.now() }));
   ipcMain.handle("lock:cancel", () => live(lockWin) && lockWin.close());
   ipcMain.handle("lock:submit", async (_e, { pin, minutes, action: chosen }) => {

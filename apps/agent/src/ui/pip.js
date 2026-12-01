@@ -1,85 +1,71 @@
-/* Studdy, drawn as SVG: a tiny round robot with an antenna, a screen face with LED eyes that follow the mouse, and blush. */
+/* Studdy, drawn as SVG: a cute white robot with a heart antenna, ear pods, a dark face screen,
+   big sparkly LED eyes that follow the mouse, pink blush and a tiny cat smile. The mood shows in the eye colour. */
 (function () {
-  // Body colours per mood (highlight, body, shadow) and the matching LED colour on the face screen.
-  const BODY = {
-    study: ["#DDFBE3", "#8FE3A4", "#3DBB5C"],
-    productive: ["#E1F0FF", "#9CCBF5", "#3D92E0"],
-    distraction: ["#FFE3EE", "#F7A8C6", "#EF5A93"],
-    idle: ["#FFF7D6", "#F7DD84", "#E0A800"],
-    neutral: ["#F4F6FA", "#D4DAE5", "#9AA3B5"],
-    paused: ["#F4F5F8", "#D9DDE5", "#A9B0BE"],
-    celebrate: ["#EEE9FF", "#BBAEFB", "#8270F0"],
-    happy: ["#DDFBE3", "#8FE3A4", "#3DBB5C"],
-  };
-  const LED = {
-    study: "#7CF29A",
-    productive: "#8CC8FF",
-    distraction: "#FF8FB8",
-    idle: "#FFE07A",
-    neutral: "#DCE3F0",
-    paused: "#B9C0CE",
-    celebrate: "#C9BBFF",
-    happy: "#7CF29A",
+  // Per mood: ear-pod and body-tint colour, and the LED colour of the eyes, heart and mouth.
+  const MOOD = {
+    study: ["#93E6A9", "#6EF59A"],
+    happy: ["#93E6A9", "#6EF59A"],
+    productive: ["#9CCBF5", "#8CC8FF"],
+    distraction: ["#F8A9C7", "#FF8FBA"],
+    idle: ["#F8DE86", "#FFE27A"],
+    neutral: ["#D5DBE6", "#DCE4F2"],
+    paused: ["#D9DDE5", "#B9C0CE"],
+    celebrate: ["#BDB0FC", "#CDBEFF"],
   };
   const ink = "#1C2340";
+  const heart = (x, y, s, fill) =>
+    `<path d="M${x} ${y + s * 0.9} C ${x - s * 1.4} ${y - s * 0.1}, ${x - s * 0.7} ${y - s * 1.2}, ${x} ${y - s * 0.35} C ${x + s * 0.7} ${y - s * 1.2}, ${x + s * 1.4} ${y - s * 0.1}, ${x} ${y + s * 0.9} Z" fill="${fill}" stroke="${ink}" stroke-width="2"/>`;
   window.pipSVG = function (mood, size) {
-    const m = BODY[mood] ? mood : "neutral";
-    const [hi, mid, lo] = BODY[m];
-    const led = LED[m];
+    const m = MOOD[mood] ? mood : "neutral";
+    const [pod, led] = MOOD[m];
     const id = "g" + Math.random().toString(36).slice(2, 8);
-    const glow = `filter="url(#${id}f)"`;
     const closed = m === "idle" || m === "paused";
     let eyes;
-    if (closed) {
-      eyes = `<path d="M37 63 Q44 69 51 63" stroke="${led}" stroke-width="4.5" fill="none" stroke-linecap="round" ${glow}/><path d="M69 63 Q76 69 83 63" stroke="${led}" stroke-width="4.5" fill="none" stroke-linecap="round" ${glow}/>`;
+    if (m === "paused") {
+      eyes = `<path d="M37 63 H51" stroke="${led}" stroke-width="5" stroke-linecap="round"/><path d="M69 63 H83" stroke="${led}" stroke-width="5" stroke-linecap="round"/>`;
+    } else if (closed) {
+      eyes = `<path d="M36 64 Q44 71 52 64" stroke="${led}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M68 64 Q76 71 84 64" stroke="${led}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
     } else if (m === "celebrate" || m === "happy") {
-      eyes = `<path d="M36 66 Q44 54 52 66" stroke="${led}" stroke-width="5" fill="none" stroke-linecap="round" ${glow}/><path d="M68 66 Q76 54 84 66" stroke="${led}" stroke-width="5" fill="none" stroke-linecap="round" ${glow}/>`;
+      eyes = `<path d="M35 67 Q44 53 53 67" stroke="${led}" stroke-width="5.5" fill="none" stroke-linecap="round"/><path d="M67 67 Q76 53 85 67" stroke="${led}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`;
     } else {
-      const ry = m === "distraction" ? 6.5 : 9;
+      const ry = m === "distraction" ? 9 : 13;
       eyes = `<g class="pupils" style="transition:transform .12s ease-out">
-        <rect x="37" y="${62 - ry}" width="14" height="${ry * 2}" rx="6" fill="${led}" ${glow}/><rect x="69" y="${62 - ry}" width="14" height="${ry * 2}" rx="6" fill="${led}" ${glow}/>
-        <circle cx="47" cy="${58 - ry / 3}" r="2.6" fill="#fff"/><circle cx="79" cy="${58 - ry / 3}" r="2.6" fill="#fff"/></g>`;
+        <ellipse cx="44" cy="62" rx="10" ry="${ry}" fill="${led}"/><ellipse cx="76" cy="62" rx="10" ry="${ry}" fill="${led}"/>
+        <circle cx="48" cy="${62 - ry * 0.45}" r="3.6" fill="#fff"/><circle cx="80" cy="${62 - ry * 0.45}" r="3.6" fill="#fff"/>
+        <circle cx="41" cy="${62 + ry * 0.4}" r="1.8" fill="#fff" opacity=".9"/><circle cx="73" cy="${62 + ry * 0.4}" r="1.8" fill="#fff" opacity=".9"/></g>`;
     }
     const mouth = {
-      study: `<path d="M53 79 Q60 85 67 79" stroke="${led}" stroke-width="3.2" fill="none" stroke-linecap="round" ${glow}/>`,
-      productive: `<path d="M53 79 Q60 84 67 79" stroke="${led}" stroke-width="3.2" fill="none" stroke-linecap="round" ${glow}/>`,
-      neutral: `<path d="M53 80 h4 m3 0 h4 m3 0 h4" stroke="${led}" stroke-width="3" stroke-linecap="round" ${glow}/>`,
-      distraction: `<rect x="55" y="76" width="10" height="8" rx="4" fill="${led}" ${glow}/>`,
-      idle: `<path d="M55 80 Q60 83 65 80" stroke="${led}" stroke-width="3" fill="none" stroke-linecap="round" ${glow}/>`,
-      paused: `<path d="M55 80 H65" stroke="${led}" stroke-width="3" stroke-linecap="round"/>`,
-      celebrate: `<path d="M50 77 Q60 91 70 77 Z" fill="${led}" ${glow}/>`,
-      happy: `<path d="M51 77 Q60 88 69 77 Z" fill="${led}" ${glow}/>`,
-    }[m];
+      distraction: `<ellipse cx="60" cy="82" rx="4" ry="5" fill="${led}"/>`,
+      celebrate: `<path d="M51 78 Q60 90 69 78 Z" fill="${led}"/>`,
+      happy: `<path d="M52 78 Q60 88 68 78 Z" fill="${led}"/>`,
+      paused: `<path d="M55 81 H65" stroke="${led}" stroke-width="3" stroke-linecap="round"/>`,
+      idle: `<path d="M56 81 Q60 84 64 81" stroke="${led}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    }[m] ?? `<path d="M53 80 Q56.5 84 60 80 Q63.5 84 67 80" stroke="${led}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
     const brows =
       m === "distraction"
-        ? `<path d="M36 48 L50 52" stroke="${led}" stroke-width="3.5" stroke-linecap="round" ${glow}/><path d="M84 48 L70 52" stroke="${led}" stroke-width="3.5" stroke-linecap="round" ${glow}/>`
+        ? `<path d="M35 46 L50 50" stroke="${led}" stroke-width="3.5" stroke-linecap="round"/><path d="M85 46 L70 50" stroke="${led}" stroke-width="3.5" stroke-linecap="round"/>`
         : "";
     const extra =
       m === "idle"
-        ? `<text x="96" y="30" font-size="15" font-weight="700" fill="${ink}" font-family="Menlo, monospace">z</text><text x="106" y="18" font-size="11" font-weight="700" fill="${ink}" font-family="Menlo, monospace">z</text>`
+        ? `<text x="98" y="30" font-size="15" font-weight="700" fill="${ink}" font-family="Menlo, monospace">z</text><text x="108" y="18" font-size="11" font-weight="700" fill="${ink}" font-family="Menlo, monospace">z</text>`
         : m === "celebrate"
-          ? `<path d="M8 34 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#F2BE2C"/><path d="M106 26 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#EF5A93"/><path d="M110 80 l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z" fill="#3DBB5C"/>`
+          ? `<path d="M6 34 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#F2BE2C"/><path d="M108 24 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#EF5A93"/><path d="M112 86 l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z" fill="#3DBB5C"/>`
           : "";
     const blink = closed ? "" : ' style="transform-origin:60px 62px;animation:pip-blink 4.5s infinite"';
     const motion = m === "distraction" ? "pip-shake .6s ease-in-out 2" : m === "celebrate" || m === "happy" ? "pip-pop .7s ease-out 2" : "pip-float 3.6s ease-in-out infinite";
     return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" style="animation:${motion};overflow:visible" aria-hidden="true">
-      <defs>
-        <radialGradient id="${id}" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></radialGradient>
-        <filter id="${id}f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      </defs>
-      <ellipse cx="60" cy="114" rx="30" ry="4" fill="${ink}" opacity=".14"/>
-      <g class="sprout" style="transform-origin:60px 24px;animation:sprout 2.8s ease-in-out infinite">
-        <path d="M60 25 V11" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
-        <circle cx="60" cy="8" r="5.5" fill="${led}" stroke="${ink}" stroke-width="2.2" ${glow}/>
+      <defs><radialGradient id="${id}" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#F1F3F8"/><stop offset="1" stop-color="${pod}"/></radialGradient></defs>
+      <ellipse cx="60" cy="114" rx="30" ry="4" fill="${ink}" opacity=".13"/>
+      <g class="sprout" style="transform-origin:60px 22px;animation:sprout 2.8s ease-in-out infinite">
+        <path d="M60 22 V12" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>${heart(60, 9, 6, led)}
       </g>
-      <rect x="4" y="54" width="10" height="20" rx="5" fill="${lo}" stroke="${ink}" stroke-width="2.2"/>
-      <rect x="106" y="54" width="10" height="20" rx="5" fill="${lo}" stroke="${ink}" stroke-width="2.2"/>
-      <rect x="12" y="24" width="96" height="84" rx="34" fill="url(#${id})" stroke="${ink}" stroke-width="2.6"/>
-      <ellipse cx="38" cy="36" rx="14" ry="6" fill="#fff" opacity=".5" transform="rotate(-18 38 36)"/>
-      <rect x="25" y="42" width="70" height="52" rx="20" fill="${ink}"/>
-      <rect x="29" y="45" width="30" height="6" rx="3" fill="#fff" opacity=".08"/>
-      <ellipse cx="22" cy="88" rx="6.5" ry="4" fill="#FF7FA8" opacity=".55"/><ellipse cx="98" cy="88" rx="6.5" ry="4" fill="#FF7FA8" opacity=".55"/>
-      ${brows}<g${blink}>${eyes}</g>${mouth}${extra}
+      <ellipse cx="11" cy="64" rx="7" ry="12" fill="${pod}" stroke="${ink}" stroke-width="2.2"/><ellipse cx="109" cy="64" rx="7" ry="12" fill="${pod}" stroke="${ink}" stroke-width="2.2"/>
+      <ellipse cx="60" cy="64" rx="50" ry="45" fill="url(#${id})" stroke="${ink}" stroke-width="2.6"/>
+      <ellipse cx="38" cy="33" rx="13" ry="6" fill="#fff" opacity=".9" transform="rotate(-20 38 33)"/>
+      <rect x="22" y="38" width="76" height="56" rx="26" fill="${ink}"/>
+      ${brows}<g${blink}>${eyes}</g>
+      <ellipse cx="33" cy="80" rx="6" ry="3.5" fill="#FF8FB8" opacity=".75"/><ellipse cx="87" cy="80" rx="6" ry="3.5" fill="#FF8FB8" opacity=".75"/>
+      ${mouth}${extra}
     </svg>`;
   };
   window.moodOf = function (s) {

@@ -98,6 +98,17 @@ export class Sync extends EventEmitter {
       if (!res.ok) throw new Error(`Sync failed (${res.status})`);
       const body = await res.json();
       this.tracker.ack(batch);
+      // A pause set from the dashboard: show it here too. Clear it when the dashboard lifts it.
+      if (body.paused && body.pausedUntil) {
+        if (this.store.data.pausedUntil !== body.pausedUntil) {
+          const first = !this.store.data.remotePause;
+          this.store.set({ pausedUntil: body.pausedUntil, remotePause: true });
+          if (first) this.tracker.say("A parent paused tracking from the dashboard. Tap Resume when you're ready.", "paused");
+        }
+      } else if (this.store.data.remotePause) {
+        this.store.set({ pausedUntil: null, remotePause: false });
+        this.tracker.say("Tracking is back on. Beep boop!", "study");
+      }
       this.online = true;
       this.lastError = null;
       this.lastSyncAt = Date.now();
@@ -127,6 +138,11 @@ export class Sync extends EventEmitter {
     }
     if (!res.ok) throw new Error(`Classify failed (${res.status})`);
     return res.json();
+  }
+
+  async resumeRemote() {
+    if (!this.paired) return;
+    await fetch(`${this.base}/api/agent/resume`, { method: "POST", headers: this.auth(), signal: AbortSignal.timeout(15_000) });
   }
 
   async meLink(page) {
