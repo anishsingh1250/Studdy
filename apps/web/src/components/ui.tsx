@@ -142,6 +142,10 @@ export function Toggle({ name, defaultChecked, label, hint }: { name: string; de
   );
 }
 
+export function LockedNote({ children }: { children?: ReactNode }) {
+  return <Notice tone="info">{children ?? "Your Studdy admin has turned this off for your account. Ask them if you need it changed."}</Notice>;
+}
+
 export function Notice({ tone = "info", children }: { tone?: "info" | "error" | "ok"; children: ReactNode }) {
   const cls =
     tone === "error"

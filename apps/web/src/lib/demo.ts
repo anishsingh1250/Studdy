@@ -223,7 +223,7 @@ export async function seedDemo(ownerId: string): Promise<{ id: string; todayHasD
     if (pi === 0) {
       const y = dayStart(new Date(now), TZ, -1).getTime();
       await q(
-        "INSERT INTO events (id, student_id, type, at, meta) VALUES ($1,$2,'unclean_shutdown',$3,$4::jsonb), ($5,$2,'paused',$6,$7::jsonb), ($8,$2,'presence_missed',$9,$10::jsonb)",
+        "INSERT INTO events (id, student_id, type, at, meta) VALUES ($1,$2,'unclean_shutdown',$3,$4::text::jsonb), ($5,$2,'paused',$6,$7::text::jsonb), ($8,$2,'presence_missed',$9,$10::text::jsonb)",
         [
           crypto.randomUUID(),
           id,

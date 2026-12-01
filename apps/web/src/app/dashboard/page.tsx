@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { can, requireUser } from "@/lib/auth";
 import { isLive, listDevices, listStudents } from "@/lib/data";
 import { daySummary, progressFor } from "@/lib/stats";
 import { fmtDuration, timeAgo } from "@/lib/time";
@@ -9,13 +10,17 @@ import { NewStudentForm } from "@/components/forms";
 import { MiniRuler } from "@/components/MiniRuler";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Pip } from "@/components/Pip";
-import { Button, H2, Swatch } from "@/components/ui";
-import type { State } from "@/lib/catalog";
+import { Button, H2, LockedNote, Swatch } from "@/components/ui";
+import { words, type State } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Students" };
 
 export default async function Overview() {
   const user = await requireUser();
+  // Admin-only accounts have no students: send them straight to the Admin page.
+  if (user.admin_only) redirect("/dashboard/admin");
+  const business = user.account_type === "business";
+  const w = words(business);
   const students = await listStudents(user.id);
   const devices = await listDevices(students.map((s) => s.id));
   const [summaries, progress] = await Promise.all([Promise.all(students.map((s) => daySummary(s))), progressFor(students)]);
@@ -26,17 +31,19 @@ export default async function Overview() {
       <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start">
         <div className="space-y-5">
           <Pip mood="idle" size={120} />
-          <h1 className="font-display text-[56px] font-black leading-[0.95]">Who&apos;s studying?</h1>
+          <h1 className="font-display text-[56px] font-black leading-[0.95]">{business ? "Who\u2019s on the team?" : "Who\u2019s studying?"}</h1>
           <p className="max-w-md text-[17px] text-ink-2">
-            Add a student, then pair their computer. Studdy only counts time on the study sources you choose, and nothing else.
+            {business
+              ? "Add an employee, then install Studdy on their computer. It counts focused time in the work tools you choose, and nothing else."
+              : "Add a student, then pair their computer. Studdy only counts time on the study sources you choose, and nothing else."}
           </p>
           <form action={loadDemo}>
             <Button variant="ghost">Explore with a demo week first</Button>
           </form>
         </div>
         <div className="sheet rounded-xl p-6">
-          <H2>Add a student</H2>
-          <NewStudentForm />
+          <H2>Add {business ? "an employee" : "a student"}</H2>
+          {can(user, "students") ? <NewStudentForm business={business} /> : <LockedNote />}
         </div>
       </div>
     );
@@ -46,7 +53,7 @@ export default async function Overview() {
     <div className="space-y-10">
       <AutoRefresh />
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-[56px] font-black leading-none">Students</h1>
+        <h1 className="font-display text-[56px] font-black leading-none">{w.People}</h1>
         <div className="flex gap-2">
           {hasDemo ? (
             <form action={removeDemo}>
@@ -120,10 +127,10 @@ export default async function Overview() {
 
       <details className="group max-w-3xl">
         <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-lg border border-rule bg-sheet px-4 py-2 font-bold hover:border-ink-3">
-          Add another student
+          Add another {w.person}
         </summary>
         <div className="sheet mt-4 rounded-xl p-6">
-          <NewStudentForm />
+          {can(user, "students") ? <NewStudentForm business={business} /> : <LockedNote />}
         </div>
       </details>
     </div>

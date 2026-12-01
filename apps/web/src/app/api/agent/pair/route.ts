@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     }
   }
   const student = (await q1<Student>("SELECT * FROM students WHERE id = $1", [pc.student_id]))!;
-  await q("INSERT INTO events (id, student_id, device_id, type, at, meta) VALUES ($1,$2,$3,'paired',now(),$4::jsonb)", [
+  await q("INSERT INTO events (id, student_id, device_id, type, at, meta) VALUES ($1,$2,$3,'paired',now(),$4::text::jsonb)", [
     crypto.randomUUID(),
     student.id,
     deviceId,

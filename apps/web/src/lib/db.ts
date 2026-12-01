@@ -162,7 +162,29 @@ CREATE TABLE IF NOT EXISTS ai_verdicts (
   PRIMARY KEY (owner_id, key)
 );
 ALTER TABLE students ADD COLUMN IF NOT EXISTS course text NOT NULL DEFAULT 'school';
+ALTER TABLE students ADD COLUMN IF NOT EXISTS study_goal text;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_only boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS paused_until timestamptz;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS account_type text NOT NULL DEFAULT 'family';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS company_name text;
+ALTER TABLE media ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS platform_settings (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS business_requests (
+  id uuid PRIMARY KEY,
+  name text NOT NULL,
+  company text NOT NULL,
+  email text NOT NULL,
+  team_size text,
+  message text,
+  handled boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled boolean NOT NULL DEFAULT false;
 UPDATE users SET is_admin = true
   WHERE id = (SELECT id FROM users ORDER BY created_at LIMIT 1) AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin);
@@ -176,7 +198,7 @@ CREATE TABLE IF NOT EXISTS ai_summaries (
 );
 `;
 // Bump when SCHEMA changes so a running dev server applies it without a restart.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 7;
 
 async function createDb(): Promise<Db> {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;

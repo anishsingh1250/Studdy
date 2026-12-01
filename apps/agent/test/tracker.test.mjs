@@ -5,10 +5,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const AGENT = fileURLToPath(new URL("../src", import.meta.url));
 const req = createRequire(`${AGENT}/main.js`);
-mock.module(pathToFileURL(req.resolve("electron")).href, { exports: { powerMonitor: { getSystemIdleTime: () => 0 } } });
-mock.module(pathToFileURL(req.resolve("get-windows")).href, { exports: { activeWindow: async () => globalThis.__win ?? null } });
-const { Tracker, aiKey } = await import(`${AGENT}/tracker.js`);
-const { classify, normalize } = await import(`${AGENT}/classifier.js`);
+const electronMock = { powerMonitor: { getSystemIdleTime: () => 0 } };
+mock.module(pathToFileURL(req.resolve("electron")).href, { namedExports: electronMock });
+const windowsMock = { activeWindow: async () => globalThis.__win ?? null };
+mock.module(pathToFileURL(`${AGENT}/window-source.js`).href, { namedExports: windowsMock });
+const { Tracker, aiKey } = await import(pathToFileURL(`${AGENT}/tracker.js`).href);
+const { classify, normalize } = await import(pathToFileURL(`${AGENT}/classifier.js`).href);
 
 const settings = { graceSec: 90, distractionGraceSec: 30, idleTimeoutSec: 300, studyIdleTimeoutSec: 180, videoIdleTimeoutSec: 900, countProductiveAsFocus: false, presenceCheck: true };
 const config = { student: { timezone: "Asia/Kolkata", dailyGoalMin: 60 }, settings, rules: [] };

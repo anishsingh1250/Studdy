@@ -2,8 +2,11 @@
 
 import { useActionState, useEffect, useState } from "react";
 import {
+  createAdminAccount,
   createPairingCode,
+  requestDemo,
   createStudent,
+  saveWorkday,
   login,
   saveCapture,
   savePin,
@@ -27,10 +30,16 @@ function Status({ state }: { state: FormState }) {
   return null;
 }
 
-export function AuthForm({ mode }: { mode: "signup" | "login" }) {
+export function AuthForm({ mode, business = false }: { mode: "signup" | "login"; business?: boolean }) {
   const [state, action, pending] = useActionState(mode === "signup" ? signup : login, undefined);
   return (
     <form action={action} className="space-y-4">
+      {mode === "signup" && business && <input type="hidden" name="accountType" value="business" />}
+      {mode === "signup" && business && (
+        <Field label="Company name">
+          <input name="company" className="field" autoComplete="organization" required />
+        </Field>
+      )}
       {mode === "signup" && (
         <Field label="Your name">
           <input name="name" className="field" autoComplete="name" required />
@@ -44,7 +53,7 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
       </Field>
       <Status state={state} />
       <Button disabled={pending} className="w-full py-3">
-        {mode === "signup" ? (pending ? "Creating account…" : "Create parent account") : pending ? "Signing in…" : "Sign in"}
+        {mode === "signup" ? (pending ? "Creating account…" : business ? "Create company account" : "Create parent account") : pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>
   );
@@ -68,37 +77,53 @@ function AvatarPicker({ defaultValue }: { defaultValue?: string }) {
   );
 }
 
-export function NewStudentForm() {
+export function NewStudentForm({ business = false }: { business?: boolean }) {
   // The parent's own timezone is the best first guess; the agent corrects it when it pairs.
   const [state, action, pending] = useActionState(async (prev: FormState, fd: FormData) => {
     fd.set("timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (business) fd.set("course", "other");
     return createStudent(prev, fd);
   }, undefined);
   return (
     <form action={action} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Student's name">
-          <input name="name" className="field" placeholder="Aarav" required />
+        <Field label={business ? "Employee's name" : "Student's name"}>
+          <input name="name" className="field" placeholder={business ? "Riya Sharma" : "Aarav"} required />
         </Field>
-        <Field label="Studies" hint="Studdy's quizzes and AI follow this.">
-          <select name="course" className="field" defaultValue="school">
-            {COURSES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {!business && (
+          <Field label="Studies" hint="Studdy's quizzes and AI follow this.">
+            <select name="course" className="field" defaultValue="school">
+              {COURSES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
       </div>
-      <Field label="Class, year or branch" hint="Optional, e.g. Class 11, 2nd year CSE. Shows on the leaderboard.">
-        <input name="grade" className="field" placeholder="2nd year, CSE" />
+      <Field
+        label={business ? "Job role and main work" : "What are they working towards?"}
+        hint={business ? "Studdy uses this to keep tips relevant to the role." : "Their goal in their own words. Studdy uses it to pick quizzes and talk about what matters to them."}
+      >
+        <textarea
+          name="studyGoal"
+          required
+          maxLength={200}
+          rows={2}
+          className="field"
+          placeholder={business ? "e.g. Performance marketer: Meta and Google ads, weekly reports" : "e.g. Finish MCA, then get into performance marketing"}
+        />
       </Field>
-      <AvatarPicker />
-      <Field label="Daily study goal (hours)">
-        <input name="goalHours" type="number" step="0.5" min="0.5" max="14" defaultValue={4} className="field max-w-[140px]" />
+      <Field label={business ? "Team (optional)" : "Class, year or branch"} hint={business ? "Shows next to their name." : "Optional, e.g. Class 11, 2nd year CSE. Shows on the leaderboard."}>
+        <input name="grade" className="field" placeholder={business ? "Marketing" : "2nd year, CSE"} />
+      </Field>
+      {!business && <AvatarPicker />}
+      <Field label={business ? "Daily focused-work target (hours)" : "Daily study goal (hours)"}>
+        <input name="goalHours" type="number" step="0.5" min="0.5" max="14" defaultValue={business ? 7 : 4} className="field max-w-[140px]" />
       </Field>
       <Status state={state} />
-      <Button disabled={pending}>{pending ? "Adding…" : "Add student"}</Button>
+      <Button disabled={pending}>{pending ? "Adding…" : business ? "Add employee" : "Add student"}</Button>
     </form>
   );
 }
@@ -106,7 +131,7 @@ export function NewStudentForm() {
 export function EditStudentForm({
   student,
 }: {
-  student: { id: string; name: string; avatar: string; grade: string | null; daily_goal_min: number; leaderboard: boolean; course: string };
+  student: { id: string; name: string; avatar: string; grade: string | null; daily_goal_min: number; leaderboard: boolean; course: string; study_goal: string | null };
 }) {
   const [state, action, pending] = useActionState(updateStudent, undefined);
   return (
@@ -115,6 +140,9 @@ export function EditStudentForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name">
           <input name="name" className="field" defaultValue={student.name} />
+        </Field>
+        <Field label="Goal" hint="Their own words, up to 200 characters.">
+          <textarea name="studyGoal" maxLength={200} rows={2} className="field" defaultValue={student.study_goal ?? ""} />
         </Field>
         <Field label="Studies">
           <select name="course" className="field" defaultValue={student.course}>
@@ -554,6 +582,78 @@ export function SummaryForm({ studentId, day, hasNote, aiReady }: { studentId: s
         {pending ? "Studdy is writing…" : hasNote ? "Write it again" : "Write a note about this day"}
       </Button>
       {state?.error && <Notice tone="error">{state.error}</Notice>}
+    </form>
+  );
+}
+
+export function AdminAccountForm() {
+  const [state, action, pending] = useActionState(createAdminAccount, undefined);
+  return (
+    <form action={action} className="grid gap-4 sm:grid-cols-3">
+      <Field label="Name">
+        <input name="name" className="field" required />
+      </Field>
+      <Field label="Email">
+        <input name="email" type="email" className="field" required />
+      </Field>
+      <Field label="Password" hint="At least 10 characters.">
+        <input name="password" type="password" minLength={10} className="field" required autoComplete="new-password" />
+      </Field>
+      <div className="sm:col-span-3 space-y-3">
+        <Status state={state} />
+        <Button disabled={pending}>{pending ? "Creating…" : "Create admin account"}</Button>
+      </div>
+    </form>
+  );
+}
+
+export function BusinessForm() {
+  const [state, action, pending] = useActionState(requestDemo, undefined);
+  return (
+    <form action={action} className="grid gap-4 sm:grid-cols-2">
+      <Field label="Your name">
+        <input name="name" className="field" required autoComplete="name" />
+      </Field>
+      <Field label="Company">
+        <input name="company" className="field" required autoComplete="organization" />
+      </Field>
+      <Field label="Work email">
+        <input name="email" type="email" className="field" required autoComplete="email" />
+      </Field>
+      <Field label="Team size">
+        <select name="teamSize" className="field" defaultValue="">
+          <option value="">Choose</option>
+          <option>1 to 10</option>
+          <option>11 to 50</option>
+          <option>51 to 200</option>
+          <option>200+</option>
+        </select>
+      </Field>
+      <div className="sm:col-span-2">
+        <Field label="What would you like to check?" hint="Optional. Attendance, focus on job-relevant tools, or both.">
+          <textarea name="message" rows={3} maxLength={1000} className="field" />
+        </Field>
+      </div>
+      <div className="sm:col-span-2 space-y-3">
+        <Status state={state} />
+        <Button disabled={pending}>{pending ? "Sending…" : "Request a demo"}</Button>
+      </div>
+    </form>
+  );
+}
+
+export function WorkdayForm({ presentMin, partialMin }: { presentMin: number; partialMin: number }) {
+  const [state, action, pending] = useActionState(saveWorkday, undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-4">
+      <Field label="Present from (hours of focused work)">
+        <input name="presentHours" type="number" step="0.5" min="0.5" max="14" defaultValue={presentMin / 60} className="field max-w-[120px]" />
+      </Field>
+      <Field label="Partial from (hours)">
+        <input name="partialHours" type="number" step="0.25" min="0.25" max="14" defaultValue={partialMin / 60} className="field max-w-[120px]" />
+      </Field>
+      <Button disabled={pending} variant="ghost">{pending ? "Saving…" : "Save"}</Button>
+      <Status state={state} />
     </form>
   );
 }

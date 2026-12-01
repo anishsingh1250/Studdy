@@ -21,7 +21,7 @@ function addMsg(text, cls, at, aiTag) {
   const el = document.createElement("div");
   el.className = `msg ${cls || ""}`;
   const time = new Date(at || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  el.innerHTML = `${esc(text)}<time>${time}${aiTag ? ' <span class="tag" title="Answered by Claude">AI</span>' : ""}</time>`;
+  el.innerHTML = `${esc(text)}<time>${time}${aiTag ? ' <span class="tag" title="Answered by AI">AI</span>' : ""}</time>`;
   chat.appendChild(el);
   chat.scrollTop = chat.scrollHeight;
   return el;
@@ -48,7 +48,7 @@ function render(s) {
   $("hero").innerHTML = heroHTML(t.focusSec);
   $("q").placeholder = s.aiChat ? "Ask Studdy anything…" : "Ask Studdy…";
   $("mute").textContent = s.mutedUntil > Date.now() ? "Unmute" : "Mute 1h";
-  $("sub").textContent = "of real study today,";
+  $("sub").textContent = s.business ? "of focused work today," : "of real study today,";
   const gp = t.goalSec ? Math.min(1, t.focusSec / t.goalSec) : 0;
   $("goaltext").textContent = gp >= 1 ? "goal smashed!" : `${Math.round(gp * 100)}% of the ${fmtDur(t.goalSec)} goal`;
   $("goal").style.width = `${gp * 100}%`;
@@ -91,11 +91,13 @@ async function ask(q) {
   asking = true;
   addMsg(q, "you");
   const typing = addMsg("Studdy is thinking", "typing");
+  if (latest?.soundsOn) studdySound("think");
   try {
     const a = await clocked.invoke("pip:ask", q);
     const text = typeof a === "string" ? a : a?.text;
     typing.remove();
     addMsg(text || "I lost my train of thought. Ask me again?", "", Date.now(), !!a?.ai);
+    if (latest?.soundsOn) studdySound("chirp");
   } catch {
     typing.remove();
     addMsg("I couldn't answer just now. Try again in a moment.", "");

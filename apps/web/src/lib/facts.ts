@@ -24,6 +24,7 @@ export async function chatFacts(student: Student, snap: AgentSnapshot = {}) {
   const stateLabel = snap.state && snap.state in STATES ? STATES[snap.state as State].label : "unknown";
   return [
     `Name: ${student.name}. Studies: ${courseLabel(student.course)}${student.grade ? ` (${student.grade})` : ""}. Local time: ${fmtClock(new Date(), student.timezone)}.`,
+    student.study_goal ? `Their goal, in their own words: ${student.study_goal}` : "No goal written yet.",
     `Daily goal: ${d(goal)}. Studied today: ${d(day.focus)}, which is ${goal ? Math.round((day.focus / goal) * 100) : 0}% of the goal.`,
     `Rest of today: productive ${d(day.totals.productive)}, wasted ${d(day.totals.distraction)} (scrolling feeds ${d(day.scrolling)}), other apps ${d(day.totals.neutral)}, idle ${d(day.totals.idle)}.`,
     study.length ? `Study by source today: ${study.map((r) => `${r.label} ${d(r.seconds)}`).join(", ")}.` : "No study yet today.",

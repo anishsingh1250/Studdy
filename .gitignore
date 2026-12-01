@@ -8,3 +8,4 @@ apps/web/.data/
 apps/web/next-env.d.ts
 apps/agent/dist/
 *.log
+.vercel

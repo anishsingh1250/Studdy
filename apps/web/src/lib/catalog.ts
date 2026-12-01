@@ -82,13 +82,16 @@ export type Settings = {
   mode: "study" | "workout" | "training";
   ai: { provider: AiProvider; apiKey?: string; model: string; baseUrl?: string; classify: boolean; chat: boolean };
   fun: { sounds: boolean; chatty: boolean; nudgeMin: number };
+  /** Business accounts: how much focused work makes a day "present" or "partial". */
+  work: { presentMin: number; partialMin: number };
 };
 
-export type AiProvider = "gemini" | "ollama" | "openai" | "claude";
+export type AiProvider = "gemini" | "nvidia" | "ollama" | "openai" | "claude";
 
 /** Free options first. Studdy's fun chatter never uses AI; only unknown windows, chat and day notes do. */
 export const AI_PROVIDERS: { id: AiProvider; label: string; hint: string; model: string; needsKey: boolean; baseUrl?: string }[] = [
-  { id: "gemini", label: "Google Gemini (free tier)", hint: "Free key from aistudio.google.com. Best free choice.", model: "gemini-3.5-flash", needsKey: true },
+  { id: "gemini", label: "Google Gemini (free tier)", hint: "Free key from aistudio.google.com. Best free choice.", model: "gemini-3.5-flash-lite", needsKey: true },
+  { id: "nvidia", label: "NVIDIA (free endpoints)", hint: "Free key from build.nvidia.com. Very fast small models.", model: "nvidia/nemotron-3.5-bolt-e4b", needsKey: true, baseUrl: "https://integrate.api.nvidia.com/v1" },
   { id: "ollama", label: "Ollama on this computer", hint: "Free and offline. Install Ollama and run: ollama pull llama3.2:3b", model: "llama3.2:3b", needsKey: false, baseUrl: "http://localhost:11434/v1" },
   { id: "openai", label: "OpenAI-compatible", hint: "Groq or OpenRouter free models, OpenAI, LM Studio. Needs a base URL.", model: "llama-3.3-70b-versatile", needsKey: true, baseUrl: "https://api.groq.com/openai/v1" },
   { id: "claude", label: "Anthropic Claude (paid)", hint: "Best judgment, billed per use.", model: "claude-opus-5-5", needsKey: true },
@@ -109,8 +112,9 @@ export const DEFAULT_SETTINGS: Settings = {
   storage: { provider: "local" },
   pin: null,
   mode: "study",
-  ai: { provider: "gemini", model: "gemini-3.5-flash", classify: true, chat: true },
+  ai: { provider: "gemini", model: "gemini-3.5-flash-lite", classify: true, chat: true },
   fun: { sounds: true, chatty: true, nudgeMin: 30 },
+  work: { presentMin: 360, partialMin: 60 },
 };
 
 export function mergeSettings(raw: unknown): Settings {
@@ -124,7 +128,27 @@ export function mergeSettings(raw: unknown): Settings {
     storage: { ...DEFAULT_SETTINGS.storage, ...(r.storage ?? {}) },
     ai: { ...DEFAULT_SETTINGS.ai, ...(r.ai ?? {}) },
     fun: { ...DEFAULT_SETTINGS.fun, ...(r.fun ?? {}) },
+    work: { ...DEFAULT_SETTINGS.work, ...(r.work ?? {}) },
   };
+}
+
+/** Companies start quiet and private: no screenshots or timelapses, no chatter, other work counts. */
+export function businessDefaults(): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    countProductiveAsFocus: true,
+    screenshots: { ...DEFAULT_SETTINGS.screenshots, enabled: false, onDistraction: false },
+    timelapse: { ...DEFAULT_SETTINGS.timelapse, enabled: false },
+    recording: { ...DEFAULT_SETTINGS.recording, mode: "off" },
+    fun: { sounds: false, chatty: false, nudgeMin: 60 },
+  };
+}
+
+/** The same screens say "students" for families and "employees" for companies. */
+export function words(business: boolean) {
+  return business
+    ? { person: "employee", Person: "Employee", people: "employees", People: "Employees", sources: "Work tools", focus: "focused work", Focus: "Focused work" }
+    : { person: "student", Person: "Student", people: "students", People: "Students", sources: "Study sources", focus: "study", Focus: "Study" };
 }
 
 export type RulePreset = {
@@ -192,6 +216,25 @@ export const RULE_PRESETS: RulePreset[] = [
   { key: "shopping", name: "Shopping", category: "distraction", tag: "shopping", match_type: "domain", pattern: "amazon.in, amazon.com, flipkart.com, myntra.com, meesho.com" },
 ];
 
+/** Built-in work tools for companies. "study" here means role-relevant work. */
+export const WORK_PRESETS: RulePreset[] = [
+  { key: "w-google", name: "Google Docs, Sheets and Drive", category: "study", tag: "notes", match_type: "domain", pattern: "docs.google.com, drive.google.com, sheets.google.com" },
+  { key: "w-mail", name: "Email", category: "study", tag: "chat", match_type: "domain", pattern: "mail.google.com, outlook.office.com, outlook.live.com" },
+  { key: "w-chat", name: "Slack and Teams", category: "study", tag: "chat", match_type: "app", pattern: "Slack, Microsoft Teams" },
+  { key: "w-chat-web", name: "Slack and Teams (web)", category: "study", tag: "chat", match_type: "domain", pattern: "app.slack.com, teams.microsoft.com" },
+  { key: "w-meet", name: "Meetings", category: "study", tag: "video", match_type: "domain", pattern: "meet.google.com, zoom.us" },
+  { key: "w-meet-app", name: "Meeting apps", category: "study", tag: "video", match_type: "app", pattern: "zoom.us, Zoom, Webex" },
+  { key: "w-office", name: "Office apps", category: "study", tag: "notes", match_type: "app", pattern: "Microsoft Excel, Microsoft Word, Microsoft PowerPoint, Numbers, Pages, Keynote" },
+  { key: "w-code", name: "Code editors", category: "study", tag: "coding", match_type: "app", pattern: "Code, Visual Studio Code, Cursor, IntelliJ IDEA, PyCharm, WebStorm, Xcode, Android Studio, Terminal, iTerm2" },
+  { key: "w-dev", name: "GitHub and GitLab", category: "study", tag: "coding", match_type: "domain", pattern: "github.com, gitlab.com, bitbucket.org" },
+  { key: "w-pm", name: "Project tools", category: "study", tag: "notes", match_type: "domain", pattern: "atlassian.net, linear.app, trello.com, asana.com, clickup.com, monday.com, notion.so" },
+  { key: "w-design", name: "Design tools", category: "study", tag: "notes", match_type: "domain", pattern: "figma.com, canva.com, miro.com" },
+  { key: "w-design-app", name: "Design apps", category: "study", tag: "notes", match_type: "app", pattern: "Figma, Adobe Photoshop, Adobe Illustrator, Sketch" },
+  { key: "w-crm", name: "CRM and support", category: "study", tag: "notes", match_type: "domain", pattern: "salesforce.com, hubspot.com, zoho.com, freshdesk.com, zendesk.com, intercom.com" },
+  { key: "w-ads", name: "Ads and analytics", category: "study", tag: "notes", match_type: "domain", pattern: "adsmanager.facebook.com, business.facebook.com, ads.google.com, analytics.google.com, ads.linkedin.com", priority: 10 },
+  { key: "w-ai", name: "AI assistants", category: "productive", tag: "notes", match_type: "domain", pattern: "chatgpt.com, claude.ai, gemini.google.com, perplexity.ai" },
+];
+
 export const TAG_LABELS: Record<string, string> = {
   video: "Video",
   reading: "Reading",
@@ -226,5 +269,17 @@ export const COURSES: { id: string; label: string }[] = [
   { id: "other", label: "Something else" },
 ];
 export const courseLabel = (id: string) => COURSES.find((c) => c.id === id)?.label ?? "Student";
+
+/** What a parent can do. Admins switch each one on or off per parent account; everything is on by default. */
+export const PERMISSIONS = [
+  { key: "students", label: "Add and remove students" },
+  { key: "sources", label: "Study sources and what counts" },
+  { key: "ai", label: "AI settings" },
+  { key: "capture", label: "Screenshots, recordings and storage" },
+  { key: "sessions", label: "Pause and resume a child's tracking" },
+  { key: "media", label: "See screenshots and recordings" },
+  { key: "fun", label: "Studdy's personality and sounds" },
+] as const;
+export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
 
 export const AVATARS = ["🦊", "🐼", "🦉", "🐯", "🐸", "🐙", "🦄", "🐧", "🐨", "🦁", "🐳", "🐝"];

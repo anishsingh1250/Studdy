@@ -14,9 +14,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             <Pip size={34} mood="study" title="Studdy" />
             <span className="font-display text-[28px] font-black leading-none">Studdy</span>
           </Link>
-          <NavLinks isAdmin={user.is_admin} />
+          <NavLinks adminOnly={user.admin_only} business={user.account_type === "business"} />
           <div className="ml-auto flex items-center gap-3 text-[14px] text-ink-2">
-            <span className="hidden sm:inline">{user.name}</span>
+            <span className="hidden sm:inline">{user.company_name ? `${user.name}, ${user.company_name}` : user.name}</span>
             <form action={logout}>
               <button className="font-bold text-ink-2 underline-offset-4 hover:text-ink hover:underline">Sign out</button>
             </form>

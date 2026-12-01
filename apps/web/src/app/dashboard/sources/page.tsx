@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { can, requireUser } from "@/lib/auth";
 import { getSettings, hasAiKey, listRules } from "@/lib/data";
 import { AiReview } from "@/components/AiReview";
 import { restorePresets } from "@/app/actions";
 import { RuleForm } from "@/components/forms";
 import { RuleRow } from "@/components/RuleRow";
-import { Button, H2, Hl } from "@/components/ui";
+import { Button, H2, Hl, LockedNote } from "@/components/ui";
 import type { State } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Study sources" };
@@ -31,12 +31,12 @@ export default async function SourcesPage() {
         </p>
       </div>
 
-      <details className="group max-w-4xl">
+      {!can(user, "sources") ? <LockedNote /> : <details className="group max-w-4xl">
         <summary className="inline-flex cursor-pointer list-none items-center rounded-lg bg-ink px-4 py-2 font-bold text-paper">Add a source</summary>
         <div className="sheet mt-4 rounded-xl p-6">
           <RuleForm />
         </div>
-      </details>
+      </details>}
 
       <AiReview ownerId={user.id} aiReady={hasAiKey(settings)} />
 

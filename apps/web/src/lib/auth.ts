@@ -6,11 +6,12 @@ import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { DATA_DIR, q1 } from "./db";
+import type { PermissionKey } from "./catalog";
 
 const COOKIE = "clocked_session";
 
 let cachedSecret: Uint8Array | null = null;
-function secret(): Uint8Array {
+export function secret(): Uint8Array {
   if (cachedSecret) return cachedSecret;
   let raw = process.env.AUTH_SECRET;
   if (!raw) {
@@ -24,7 +25,21 @@ function secret(): Uint8Array {
   return cachedSecret;
 }
 
-export type User = { id: string; email: string; name: string; is_admin: boolean };
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  is_admin: boolean;
+  admin_only: boolean;
+  permissions: Record<string, boolean>;
+  account_type: "family" | "business";
+  company_name: string | null;
+};
+
+/** Parents can do what their admin allows; everything is allowed unless switched off. Admin accounts can do everything. */
+export function can(user: User, key: PermissionKey) {
+  return user.admin_only || user.permissions?.[key] !== false;
+}
 
 export async function hashPassword(pw: string) {
   return bcrypt.hash(pw, 10);
@@ -60,7 +75,7 @@ export async function getUser(): Promise<User | null> {
   try {
     const { payload } = await jwtVerify(token, secret());
     if (!payload.sub) return null;
-    return await q1<User>("SELECT id, email, name, is_admin FROM users WHERE id = $1 AND NOT disabled", [payload.sub]);
+    return await q1<User>("SELECT id, email, name, is_admin, admin_only, permissions, account_type, company_name FROM users WHERE id = $1 AND NOT disabled", [payload.sub]);
   } catch {
     return null;
   }
@@ -77,7 +92,8 @@ export async function requireUser(): Promise<User> {
 
 export async function requireAdmin(): Promise<User> {
   const user = await requireUser();
-  if (!user.is_admin) redirect("/dashboard");
+  // Only dedicated admin accounts. A parent account with an old admin flag gets no admin access.
+  if (!user.admin_only) redirect("/dashboard");
   return user;
 }
 

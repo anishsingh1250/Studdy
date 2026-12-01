@@ -1,4 +1,4 @@
-import { q } from "@/lib/db";
+import { q, q1 } from "@/lib/db";
 import { getSettings } from "@/lib/data";
 import { authDevice, date, num, str, unauthorized, uuidOrNull } from "@/lib/agent";
 import { daySummary, progressFor } from "@/lib/stats";
@@ -37,8 +37,11 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Body;
   const now = Date.now();
   const accepted = { segments: 0, sessions: 0, awards: 0, events: 0 };
+  // A parent can pause a child's tracking. While paused, nothing is saved; the device still checks in.
+  const pausedRow = await q1<{ paused: boolean }>("SELECT (paused_until IS NOT NULL AND paused_until > now()) AS paused FROM students WHERE id = $1", [student.id]);
+  const paused = pausedRow?.paused === true;
 
-  for (const s of (body.segments ?? []).slice(0, 2000)) {
+  for (const s of paused ? [] : (body.segments ?? []).slice(0, 2000)) {
     const id = uuidOrNull(s.id);
     const a = date(s.startedAt);
     const b = date(s.endedAt);
@@ -74,7 +77,7 @@ export async function POST(req: Request) {
     accepted.segments++;
   }
 
-  for (const s of (body.sessions ?? []).slice(0, 200)) {
+  for (const s of paused ? [] : (body.sessions ?? []).slice(0, 200)) {
     const id = uuidOrNull(s.id);
     const a = date(s.startedAt);
     const b = date(s.endedAt);
@@ -103,7 +106,7 @@ export async function POST(req: Request) {
     accepted.sessions++;
   }
 
-  for (const a of (body.awards ?? []).slice(0, 100)) {
+  for (const a of paused ? [] : (body.awards ?? []).slice(0, 100)) {
     const id = uuidOrNull(a.id);
     const at = date(a.awardedAt);
     if (!id || !at || !(String(a.badge) in BADGES)) continue;
@@ -114,12 +117,12 @@ export async function POST(req: Request) {
     accepted.awards++;
   }
 
-  for (const e of (body.events ?? []).slice(0, 200)) {
+  for (const e of paused ? [] : (body.events ?? []).slice(0, 200)) {
     const id = uuidOrNull(e.id);
     const at = date(e.at);
     if (!id || !at || !EVENT_TYPES.has(String(e.type))) continue;
     await q(
-      `INSERT INTO events (id, student_id, device_id, type, at, meta) VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT (id) DO NOTHING`,
+      `INSERT INTO events (id, student_id, device_id, type, at, meta) VALUES ($1,$2,$3,$4,$5,$6::text::jsonb) ON CONFLICT (id) DO NOTHING`,
       [id, student.id, deviceId, String(e.type), at, JSON.stringify(e.meta ?? null)],
     );
     accepted.events++;
@@ -138,7 +141,7 @@ export async function POST(req: Request) {
     permissions: typeof st.permissions === "object" ? st.permissions : undefined,
     at: new Date().toISOString(),
   };
-  await q("UPDATE devices SET last_seen_at = now(), live = $2::jsonb, agent_version = COALESCE($3, agent_version) WHERE id = $1", [
+  await q("UPDATE devices SET last_seen_at = now(), live = $2::text::jsonb, agent_version = COALESCE($3, agent_version) WHERE id = $1", [
     deviceId,
     JSON.stringify(live),
     str(body.agentVersion, 20),
@@ -153,6 +156,7 @@ export async function POST(req: Request) {
   return Response.json({
     ok: true,
     accepted,
+    paused,
     configVersion: version,
     stats: {
       todayFocusSec: today.focus,

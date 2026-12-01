@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { can, requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
 import { cloudinaryEnvConfigured } from "@/lib/storage";
 import { AiForm, CaptureForm, FunForm, PinForm, StorageForm, TrackingForm } from "@/components/forms";
 import { aiUsable, effectiveAi } from "@/lib/data";
-import { H2 } from "@/components/ui";
+import { H2, LockedNote } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -23,7 +23,7 @@ export default async function SettingsPage() {
 
       <section id="tracking" className="max-w-3xl">
         <H2>What counts</H2>
-        <TrackingForm s={settings} />
+        {can(user, "sources") ? <TrackingForm s={settings} /> : <LockedNote />}
       </section>
 
       <section id="ai" className="max-w-3xl">
@@ -32,16 +32,16 @@ export default async function SettingsPage() {
           With a free Gemini key (or a local model), Studdy can decide about windows none of your study sources cover, answer the student&apos;s questions,
           and write you a short note about each day. You review every AI decision on the Study sources page.
         </p>
-        <AiForm
+        {can(user, "ai") ? <AiForm
           ai={{ provider: settings.ai.provider, model: settings.ai.model, baseUrl: settings.ai.baseUrl, classify: settings.ai.classify, chat: settings.ai.chat }}
           keyHint={settings.ai.apiKey ? `…${settings.ai.apiKey.slice(-4)}` : ""}
           shared={!aiUsable(settings.ai) && (await effectiveAi(user.id)) ? "AI is on through the admin's shared setup. Add your own key only if you want to." : null}
-        />
+        /> : <LockedNote />}
       </section>
 
       <section id="fun" className="max-w-3xl">
         <H2>Studdy&apos;s personality</H2>
-        <FunForm fun={settings.fun} />
+        {can(user, "fun") ? <FunForm fun={settings.fun} /> : <LockedNote />}
       </section>
 
       <section id="capture" className="max-w-3xl">
@@ -49,19 +49,19 @@ export default async function SettingsPage() {
         <p className="mb-5 text-[15px] text-ink-2">
           Studdy always keeps the app-by-app log for free. Captures are optional proof on top. The student sees a REC mark on Studdy whenever the screen is being recorded.
         </p>
-        <CaptureForm s={settings} />
+        {can(user, "capture") ? <CaptureForm s={settings} /> : <LockedNote />}
       </section>
 
       <section id="storage" className="max-w-3xl">
         <H2>Where captures are stored</H2>
-        <StorageForm
+        {can(user, "capture") ? <StorageForm
           provider={settings.storage.provider}
           cloudName={c?.cloudName ?? ""}
           apiKeyHint={c?.apiKey ? `…${c.apiKey.slice(-4)}` : ""}
           hasSecret={!!c?.apiSecret}
           folder={c?.folder ?? "clocked"}
           envConfigured={cloudinaryEnvConfigured()}
-        />
+        /> : <LockedNote />}
       </section>
 
       <section id="modes" className="max-w-3xl">

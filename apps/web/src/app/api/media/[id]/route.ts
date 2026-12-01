@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { q1 } from "@/lib/db";
-import { getUser } from "@/lib/auth";
+import { can, getUser } from "@/lib/auth";
 import { neonObjectUrl, resolveLocalFile } from "@/lib/storage";
 import { UUID } from "@/lib/agent";
 
@@ -14,10 +14,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const user = await getUser();
   if (!user) return new Response("Sign in to view media", { status: 401 });
   if (!UUID.test(id)) return new Response("Not found", { status: 404 });
-  const m = await q1<{ provider: string; url: string; public_id: string | null }>(
-    `SELECT m.provider, m.url, m.public_id FROM media m JOIN students s ON s.id = m.student_id WHERE m.id = $1 AND s.owner_id = $2`,
-    [id, user.id],
-  );
+  // Admins see every file. Families and companies see their own, unless the admin hid it or turned media off for them.
+  if (!user.admin_only && !can(user, "media")) return new Response("Not available", { status: 403 });
+  const m = user.admin_only
+    ? await q1<{ provider: string; url: string; public_id: string | null }>(`SELECT provider, url, public_id FROM media WHERE id = $1`, [id])
+    : await q1<{ provider: string; url: string; public_id: string | null }>(
+        `SELECT m.provider, m.url, m.public_id FROM media m JOIN students s ON s.id = m.student_id WHERE m.id = $1 AND s.owner_id = $2 AND NOT m.hidden`,
+        [id, user.id],
+      );
   if (!m) return new Response("Not found", { status: 404 });
   if (m.provider === "neon" && m.public_id) return Response.redirect(await neonObjectUrl(m.public_id), 302);
   if (m.provider !== "local") return Response.redirect(m.url, 302);

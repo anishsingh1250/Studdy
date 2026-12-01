@@ -1,3 +1,4 @@
+import { platformStorage } from "./platform";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -42,11 +43,15 @@ function cloudinaryFromEnv(): CloudinaryCreds | null {
 
 export async function cloudinaryFor(ownerId: string): Promise<CloudinaryCreds | null> {
   const { settings } = await getSettings(ownerId);
-  if (settings.storage.provider !== "cloudinary") return null;
   const env = cloudinaryFromEnv();
-  if (env) return env;
-  const c = settings.storage.cloudinary;
-  if (c?.cloudName && c.apiKey && c.apiSecret) return { ...c, folder: c.folder || "clocked" };
+  if (settings.storage.provider === "cloudinary") {
+    if (env) return env;
+    const c = settings.storage.cloudinary;
+    if (c?.cloudName && c.apiKey && c.apiSecret) return { ...c, folder: c.folder || "clocked" };
+    return null;
+  }
+  // Otherwise follow the admin's choice for everyone.
+  if (env && (await platformStorage()) === "cloudinary") return env;
   return null;
 }
 

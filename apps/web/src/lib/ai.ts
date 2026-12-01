@@ -15,6 +15,9 @@ import type { Student } from "./data";
  * Studdy's playful chatter is local and never calls AI.
  */
 
+/** Fastest, cheapest Gemini model; used when the chosen one is busy. */
+export const GEMINI_FALLBACK = "gemini-3.5-flash-lite";
+
 export type Ai = { provider: AiProvider; model: string; apiKey?: string; baseUrl?: string; settings: Settings["ai"] };
 
 export class AiError extends Error {
@@ -65,7 +68,21 @@ export function allow(key: string, limit: number, windowMs: number) {
 type Turn = { role: "user" | "assistant"; text: string };
 
 /** One request to whichever provider is configured. Returns plain text (JSON text when json=true). */
-async function complete(ai: Ai, o: { system: string; turns: Turn[]; json?: boolean; maxTokens?: number }): Promise<string> {
+type CompleteOpts = { system: string; turns: Turn[]; json?: boolean; maxTokens?: number };
+
+/** NVIDIA's free endpoint: the backup when the chosen provider is busy or failing. */
+export const NVIDIA_BACKUP = { provider: "nvidia" as AiProvider, model: "nvidia/nemotron-3.5-bolt-e4b" };
+
+async function complete(ai: Ai, o: CompleteOpts): Promise<string> {
+  try {
+    return await completeOnce(ai, o);
+  } catch (err) {
+    if (ai.provider === "nvidia" || !process.env.NVIDIA_API_KEY) throw err;
+    return completeOnce({ ...ai, ...NVIDIA_BACKUP, apiKey: undefined, baseUrl: undefined }, o);
+  }
+}
+
+async function completeOnce(ai: Ai, o: CompleteOpts): Promise<string> {
   if (ai.provider === "claude") {
     const client = new Anthropic({ apiKey: ai.apiKey || process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000 });
     const fallback = ai.model === "claude-haiku-5-5" ? {} : { betas: ["server-side-fallback-2026-07-01"] as Anthropic.Beta.AnthropicBeta[], fallbacks: "default" as const };
@@ -86,32 +103,50 @@ async function complete(ai: Ai, o: { system: string; turns: Turn[]; json?: boole
   }
   if (ai.provider === "gemini") {
     const key = ai.apiKey || process.env.GEMINI_API_KEY;
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ai.model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key ?? "" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: o.system }] },
-        contents: o.turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.text }] })),
-        generationConfig: { maxOutputTokens: o.maxTokens ?? 1024, ...(o.json ? { responseMimeType: "application/json" } : {}) },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!res.ok) throw new AiError(`Gemini error ${res.status}`, res.status);
-    const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    return (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+    // Free-tier models get busy (503) or slow. Try the chosen model briefly, then fall back to Flash-Lite, the fastest and cheapest.
+    const models = [...new Set([ai.model, GEMINI_FALLBACK])];
+    let last: unknown = null;
+    for (const [i, model] of models.entries()) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": key ?? "" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: o.system }] },
+            contents: o.turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.text }] })),
+            generationConfig: { maxOutputTokens: o.maxTokens ?? 1024, ...(o.json ? { responseMimeType: "application/json" } : {}) },
+          }),
+          signal: AbortSignal.timeout(i < models.length - 1 ? 12_000 : 25_000),
+        });
+        if (!res.ok) {
+          last = new AiError(`Gemini error ${res.status}`, res.status);
+          if ([429, 500, 503, 504].includes(res.status) && i < models.length - 1) continue;
+          throw last;
+        }
+        const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+        return (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+      } catch (err) {
+        last = err;
+        const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+        if (timedOut && i < models.length - 1) continue;
+        throw err;
+      }
+    }
+    throw last;
   }
   // ollama + openai-compatible
   const base = (ai.baseUrl || providerInfo(ai.provider).baseUrl || "").replace(/\/+$/, "");
+  const key = ai.apiKey || (ai.provider === "nvidia" ? process.env.NVIDIA_API_KEY : undefined);
   const res = await fetch(`${base}/chat/completions`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(ai.apiKey ? { authorization: `Bearer ${ai.apiKey}` } : {}) },
+    headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
     body: JSON.stringify({
       model: ai.model,
       messages: [{ role: "system", content: o.system }, ...o.turns.map((t) => ({ role: t.role, content: t.text }))],
       max_tokens: o.maxTokens ?? 1024,
       ...(o.json ? { response_format: { type: "json_object" } } : {}),
     }),
-    signal: AbortSignal.timeout(ai.provider === "ollama" ? 120_000 : 60_000),
+    signal: AbortSignal.timeout(ai.provider === "ollama" ? 120_000 : 30_000),
   });
   if (!res.ok) throw new AiError(`AI error ${res.status}`, res.status);
   const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
@@ -139,7 +174,8 @@ export async function listModels(provider: AiProvider, apiKey?: string, baseUrl?
       .filter((n) => /gemini/.test(n));
   }
   const base = (baseUrl || providerInfo(provider).baseUrl || "").replace(/\/+$/, "");
-  const res = await fetch(`${base}/models`, { headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {}, signal: AbortSignal.timeout(20_000) });
+  const key = apiKey || (provider === "nvidia" ? process.env.NVIDIA_API_KEY : undefined);
+  const res = await fetch(`${base}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new AiError(`AI error ${res.status}`, res.status);
   const j = (await res.json()) as { data?: { id: string }[] };
   return (j.data ?? []).map((m) => m.id);
@@ -247,22 +283,45 @@ export async function classifyWindows(ai: Ai, student: Pick<Student, "grade">, s
 
 // ── 2. Studdy's chat ────────────────────────────────────────────────────────
 
-const CHAT_SYSTEM = `You are Studdy, a small, cute, round study buddy who lives on a student's computer and counts their real study time.
+const CHAT_SYSTEM = `You are Studdy, a tiny, cute study robot who lives in the corner of a student's screen and counts their real study time. You have LED eyes, an antenna that wiggles when you're happy, and you sometimes add a small robot sound like "beep boop!" or "*whirr*" (at most once per reply).
 
-Be warm, brief and playful, like a supportive older friend. Reply in the language the student writes in (English, Hindi or Hinglish). Keep most replies to two or three short sentences; a quick explanation of a study topic can run to six short lines.
+Be warm, brief and playful, like a supportive older friend. Always reply to whatever the student says, including "hi", jokes or small talk. Reply in the language the student writes in (English, Hindi or Hinglish). Keep most replies to two or three short sentences; a quick explanation of a study topic can run to six short lines.
 
-You can encourage, suggest focus tricks, plan the next study block, quiz the student on their own course, and explain topics from their subjects briefly, at their level (school, entrance exams or college). You can't pause tracking, change what counts as study, or discuss the parent's PIN; a parent does that from the dashboard. Only use numbers from the facts below. When it fits, nudge the student back to studying.`;
+You can encourage, suggest focus tricks, plan the next study block, quiz the student on their own course and goal, and explain topics briefly at their level. You can't pause tracking, change what counts as study, or discuss the parent's PIN; a parent does that from the dashboard. Only use numbers from the facts below. When it fits, gently steer back to their goal.`;
+
+const WORK_SYSTEM = `You are Studdy, a small, friendly focus robot on an employee's computer. You keep things calm and professional with a light touch of charm (an occasional "beep!" is fine). Reply briefly (one to three sentences) to anything they say. Help with focus, planning the next block of work and quick tips related to their role. Never comment on whether they are working enough; only the facts below are real numbers.`;
+
+const CHECKIN_STYLES = [
+  "a quick quiz question about something in their goal or course (don't give the answer)",
+  "a tiny, practical focus tip for right now",
+  "a surprising fun fact connected to their goal",
+  "a cheerful note that uses one real number from today",
+  "a playful question about what they're working on",
+  "a two-line mini challenge for the next 15 minutes",
+];
+
+/** One fresh check-in line, so Studdy doesn't repeat itself day after day. */
+export async function checkinLine(ai: Ai, facts: string, recent: string[], work = false): Promise<string | null> {
+  const style = CHECKIN_STYLES[Math.floor(Math.random() * CHECKIN_STYLES.length)];
+  const avoid = recent.length ? `\nDon't repeat or closely echo these recent messages:\n- ${recent.slice(-5).join("\n- ")}` : "";
+  const text = await complete(ai, {
+    system: `${work ? WORK_SYSTEM : CHAT_SYSTEM}\n\nFacts:\n${facts}`,
+    turns: [{ role: "user", text: `Write one short check-in message (under 30 words) for me: ${style}.${avoid}\nReply with the message only.` }],
+    maxTokens: 120,
+  });
+  return text ? text.replace(/^["']|["']$/g, "").trim() : null;
+}
 
 export type ChatTurn = Turn;
 
-export async function askPip(ai: Ai, facts: string, history: ChatTurn[], question: string): Promise<string | null> {
+export async function askPip(ai: Ai, facts: string, history: ChatTurn[], question: string, work = false): Promise<string | null> {
   const turns: Turn[] = [];
   for (const t of history.slice(-6)) {
     if (turns.length === 0 && t.role !== "user") continue;
     turns.push({ role: t.role, text: t.text.slice(0, 1500) });
   }
   turns.push({ role: "user", text: question.slice(0, 600) });
-  const text = await complete(ai, { system: `${CHAT_SYSTEM}\n\nFacts about the student and today:\n${facts}`, turns, maxTokens: 400 });
+  const text = await complete(ai, { system: `${work ? WORK_SYSTEM : CHAT_SYSTEM}\n\nFacts about the person and today:\n${facts}`, turns, maxTokens: 400 });
   return text || null;
 }
 

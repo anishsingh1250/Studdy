@@ -129,6 +129,28 @@ export class Sync extends EventEmitter {
     return res.json();
   }
 
+  async meLink(page) {
+    const res = await fetch(`${this.base}/api/agent/me-link`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...this.auth() },
+      body: JSON.stringify({ page }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new Error(`Link failed (${res.status})`);
+    return (await res.json()).url;
+  }
+
+  async checkin(recent, snapshot) {
+    const res = await fetch(`${this.base}/api/agent/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...this.auth() },
+      body: JSON.stringify({ mode: "checkin", recent, snapshot }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new Error(`Check-in failed (${res.status})`);
+    return res.json();
+  }
+
   async ask(question, history, snapshot) {
     const res = await fetch(`${this.base}/api/agent/ask`, {
       method: "POST",

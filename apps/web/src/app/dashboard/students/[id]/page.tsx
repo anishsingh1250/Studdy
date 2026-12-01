@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { can, requireUser } from "@/lib/auth";
+import { PauseControl } from "@/components/PauseControl";
 import { q, q1 } from "@/lib/db";
 import { getSettings, getStudent, hasAiKey, isLive, listDevices } from "@/lib/data";
 import { daySummary, progressFor, weekSeries, type SourceRow } from "@/lib/stats";
@@ -50,7 +51,9 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
       "SELECT session_id, badge, awarded_at FROM awards WHERE student_id = $1 AND awarded_at >= $2 AND awarded_at < $3 ORDER BY awarded_at",
       [student.id, sum.from, sum.to],
     ),
-    q<Media>("SELECT * FROM media WHERE student_id = $1 AND captured_at >= $2 AND captured_at < $3 ORDER BY captured_at DESC LIMIT 60", [student.id, sum.from, sum.to]),
+    can(user, "media")
+      ? q<Media>("SELECT * FROM media WHERE student_id = $1 AND captured_at >= $2 AND captured_at < $3 AND NOT hidden ORDER BY captured_at DESC LIMIT 60", [student.id, sum.from, sum.to])
+      : Promise.resolve([] as Media[]),
     q<Ev>("SELECT id, type, at, meta FROM events WHERE student_id = $1 AND at > now() - interval '14 days' ORDER BY at DESC LIMIT 25", [student.id]),
   ]);
   const p = progress.get(student.id)!;
@@ -76,6 +79,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
             <span className="text-[64px] leading-none">{student.avatar}</span>
             <div>
               <h1 className="font-display text-[60px] font-black leading-[0.9]">{student.name}</h1>
+              <div className="mt-2"><PauseControl id={student.id} pausedUntil={student.paused_until} canControl={can(user, "sessions")} /></div>
               <p className="mt-1 text-[15px] text-ink-2">
                 {[student.grade, `Level ${p.level.level} ${p.level.name}`, `${p.xp.toLocaleString("en-IN")} XP`, p.streak ? `${p.streak}-day streak` : null]
                   .filter(Boolean)

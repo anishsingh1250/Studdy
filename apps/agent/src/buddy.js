@@ -87,9 +87,12 @@ const NUDGE = [
 ];
 
 export class Buddy {
-  constructor({ tracker, getConfig }) {
+  constructor({ tracker, getConfig, aiCheckin }) {
     this.tracker = tracker;
     this.getConfig = getConfig;
+    this.aiCheckin = aiCheckin;
+    this.aiBusy = false;
+    this.recent = [];
     this.nextCheckIn = Date.now() + this.gap();
     this.lastNudge = 0;
     this.lastReaction = 0;
@@ -115,7 +118,25 @@ export class Buddy {
   }
 
   say(text, mood, sound, extra = {}) {
+    this.recent.push(text);
+    if (this.recent.length > 8) this.recent.shift();
     this.tracker.say(text, mood, { sound, ...extra });
+  }
+
+  business() {
+    return this.getConfig()?.account === "business";
+  }
+
+  /** Ask the server for a fresh, goal-aware line; use the built-in one if AI is off or slow. */
+  checkIn(fallback) {
+    if (!this.aiCheckin || this.aiBusy || Math.random() > 0.6) return fallback();
+    this.aiBusy = true;
+    this.aiCheckin(this.recent.slice(-5))
+      .then((line) => (line ? this.say(line, "happy", "chirp", { ai: true }) : fallback()))
+      .catch(() => fallback())
+      .finally(() => {
+        this.aiBusy = false;
+      });
   }
 
   tick() {
@@ -129,7 +150,7 @@ export class Buddy {
     if (s.state === "study") this.lastStudyAt = now;
 
     // Going idle / coming back
-    if (s.state === "idle" && this.prevState && this.prevState !== "idle" && now - this.idleAskedAt > 10 * 60_000) {
+    if (s.state === "idle" && this.prevState && this.prevState !== "idle" && now - this.idleAskedAt > 10 * 60_000 && !this.business()) {
       this.idleAskedAt = now;
       const q = this.quiz();
       this.say(`${pick(IDLE_ASK)} ${q.q}`, "idle", "ping", { quiz: q });
@@ -160,15 +181,17 @@ export class Buddy {
     // Regular check-in every 5–10 minutes
     if (f.chatty && now >= this.nextCheckIn) {
       this.nextCheckIn = now + this.gap();
-      if (s.state === "study") {
-        const n = s.session?.next;
-        if (n && n.inSec < 15 * 60 && Math.random() < 0.6) this.say(`Only ${Math.ceil(n.inSec / 60)} more minutes for ${n.emoji} ${n.name}! Keep going!`, "happy", "chirp");
-        else this.say(pick(STUDY_CHEERS), "happy", "chirp");
+      const n = s.session?.next;
+      if (s.state === "study" && n && n.inSec < 15 * 60 && Math.random() < 0.6) {
+        this.say(`Only ${Math.ceil(n.inSec / 60)} more minutes for ${n.emoji} ${n.name}! Beep boop, keep going!`, "happy", "chirp");
       } else if (s.state !== "idle") {
-        if (Math.random() < 0.55) {
-          const q = this.quiz();
-          this.say(q.q, "happy", "chirp", { quiz: q });
-        } else this.say(pick(FACTS), "happy", "chirp");
+        this.checkIn(() => {
+          if (s.state === "study") this.say(pick(STUDY_CHEERS), "happy", "chirp");
+          else if (!this.business() && Math.random() < 0.55) {
+            const q = this.quiz();
+            this.say(q.q, "happy", "chirp", { quiz: q });
+          } else if (!this.business()) this.say(pick(FACTS), "happy", "chirp");
+        });
       }
     }
     this.prevState = s.state;
@@ -176,7 +199,7 @@ export class Buddy {
 
   /** Clicked Studdy: a little reaction. */
   boop() {
-    const lines = ["Hehe, that tickles! 😆", "Boop! 👉🟢", "Hi hi! Ask me anything 💬", "I'm Studdy, your study buddy! 🌱", "Wheee! 🎈", "Let's study together? 📚"];
+    const lines = ["Beep boop! That tickles 😆", "Boop! 👉🤖", "Hi hi! Ask me anything 💬", "I'm Studdy, your little study robot! 🤖", "Wheee! *whirr* 🎈", "Systems happy! Shall we study together? 📚"];
     this.say(pick(lines), "happy", "giggle", { local: true });
   }
 }

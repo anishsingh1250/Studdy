@@ -34,7 +34,7 @@ const UI = (f) => path.join(__dirname, "ui", f);
 const PRELOAD = path.join(__dirname, "preload.cjs");
 const VERSION = app.getVersion();
 const NO_LOCK = process.env.CLOCKED_NO_LOCK === "1";
-const DEFAULT_SERVER = process.env.CLOCKED_SERVER ?? "http://localhost:3000";
+const DEFAULT_SERVER = process.env.CLOCKED_SERVER ?? "https://studdy-five.vercel.app";
 const SELF_NAMES = ["Studdy", "Studdy", "Electron", "com.studdy.agent", "com.clocked.agent", "com.github.Electron", "Studdy.exe"];
 
 const fmt = (sec) => {
@@ -92,6 +92,7 @@ function boot() {
       graceSec: cfg?.settings?.graceSec ?? 90,
       rules: (cfg?.rules ?? []).map((r) => ({ name: r.name, category: r.category })),
       aiChat: !!cfg?.ai?.chat,
+      business: cfg?.account === "business",
       progress,
       permissions,
       online: sync.online,
@@ -473,7 +474,19 @@ function boot() {
     const rule = ctx && !ctx.isSelf ? classify(ctx, store.data.config?.rules ?? []) : null;
     return { ctx, rule: rule ? { name: rule.name, category: rule.category } : null, permissions };
   });
-  ipcMain.handle("dashboard:open", (_e, page) => shell.openExternal(`${sync.base || DEFAULT_SERVER}/${page === "leaderboard" ? "leaderboard" : "dashboard"}`));
+  // The student's own page (never the parent's): a short-lived link from the server, opened in the browser.
+  ipcMain.handle("dashboard:open", async (_e, page) => {
+    const base = sync.base || DEFAULT_SERVER;
+    try {
+      if (sync.paired) {
+        const url = await sync.meLink(page === "leaderboard" ? "leaderboard" : "me");
+        if (url) return shell.openExternal(url);
+      }
+    } catch {
+      /* fall back to the plain pages */
+    }
+    return shell.openExternal(`${base}/${page === "leaderboard" ? "leaderboard" : "me"}`);
+  });
   ipcMain.handle("pip:ask", async (_e, q) => {
     const question = String(q ?? "").trim().slice(0, 500);
     const s = fullState();
@@ -634,7 +647,17 @@ function boot() {
     });
     tracker.on("error", (e) => console.error("[tracker]", e));
     let n = 0;
-    buddy = new Buddy({ tracker, getConfig: () => store.data.config });
+    buddy = new Buddy({
+      tracker,
+      getConfig: () => store.data.config,
+      // Fresh, AI-written check-ins (goal-aware); Studdy falls back to its built-in lines if this fails.
+      aiCheckin: async (recent) => {
+        const s = fullState();
+        if (!s.aiChat || !sync.paired || !sync.online) return null;
+        const r = await sync.checkin(recent, { state: s.state, label: s.label, sessionFocusSec: Math.round(s.session?.focusSec ?? 0) });
+        return r?.answer ?? null;
+      },
+    });
     tracker.on("tick", () => {
       if (sync.paired) buddy.tick();
       broadcast();

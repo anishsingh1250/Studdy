@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { q, q1 } from "./db";
-import { DEFAULT_SETTINGS, mergeSettings, RULE_PRESETS, type Settings } from "./catalog";
+import { businessDefaults, DEFAULT_SETTINGS, mergeSettings, RULE_PRESETS, WORK_PRESETS, type Settings } from "./catalog";
+import { platformStorage } from "./platform";
 
 export type Student = {
   id: string;
@@ -11,6 +12,8 @@ export type Student = {
   daily_goal_min: number;
   timezone: string;
   course: string;
+  study_goal: string | null;
+  paused_until: Date | null;
   leaderboard: boolean;
   is_demo: boolean;
   created_at: Date;
@@ -60,14 +63,16 @@ export async function getSettings(ownerId: string): Promise<{ settings: Settings
   const row = await q1<{ data: unknown; version: number }>("SELECT data, version FROM settings WHERE owner_id = $1", [
     ownerId,
   ]);
-  return { settings: mergeSettings(row?.data), version: row?.version ?? 1 };
+  // Rows written by the old bug hold the settings as a JSON string inside JSON; read both forms.
+  const raw = typeof row?.data === "string" ? JSON.parse(row.data) : row?.data;
+  return { settings: mergeSettings(raw), version: row?.version ?? 1 };
 }
 
 export async function saveSettings(ownerId: string, patch: Partial<Settings>) {
   const { settings } = await getSettings(ownerId);
   const next = { ...settings, ...patch };
   await q(
-    `INSERT INTO settings (owner_id, data, version, updated_at) VALUES ($1, $2::jsonb, 1, now())
+    `INSERT INTO settings (owner_id, data, version, updated_at) VALUES ($1, $2::text::jsonb, 1, now())
      ON CONFLICT (owner_id) DO UPDATE SET data = EXCLUDED.data, version = settings.version + 1, updated_at = now()`,
     [ownerId, JSON.stringify(next)],
   );
@@ -77,23 +82,27 @@ export async function saveSettings(ownerId: string, patch: Partial<Settings>) {
 /** Any rule change must reach the agents: bump the config version they poll. */
 export async function bumpConfig(ownerId: string) {
   await q(
-    `INSERT INTO settings (owner_id, data, version) VALUES ($1, $2::jsonb, 1)
+    `INSERT INTO settings (owner_id, data, version) VALUES ($1, $2::text::jsonb, 1)
      ON CONFLICT (owner_id) DO UPDATE SET version = settings.version + 1, updated_at = now()`,
     [ownerId, JSON.stringify(DEFAULT_SETTINGS)],
   );
 }
 
 export async function seedOwner(ownerId: string) {
-  await q(`INSERT INTO settings (owner_id, data) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO NOTHING`, [
+  const owner = await q1<{ account_type: string; admin_only: boolean }>("SELECT account_type, admin_only FROM users WHERE id = $1", [ownerId]);
+  const business = owner?.account_type === "business";
+  await q(`INSERT INTO settings (owner_id, data) VALUES ($1, $2::text::jsonb) ON CONFLICT (owner_id) DO NOTHING`, [
     ownerId,
-    JSON.stringify(DEFAULT_SETTINGS),
+    JSON.stringify(business ? businessDefaults() : DEFAULT_SETTINGS),
   ]);
+  if (owner?.admin_only) return;
   const existing = await q1<{ n: number }>("SELECT count(*)::int AS n FROM rules WHERE owner_id = $1", [ownerId]);
   if (existing && existing.n > 0) {
-    await addMissingPresets(ownerId);
+    if (!business) await addMissingPresets(ownerId);
     return;
   }
-  for (const p of RULE_PRESETS) {
+  const presets = business ? [...WORK_PRESETS, ...RULE_PRESETS.filter((p) => p.category === "distraction")] : RULE_PRESETS;
+  for (const p of presets) {
     await q(
       `INSERT INTO rules (id, owner_id, name, category, tag, match_type, pattern, title_includes, idle_timeout_sec, priority, enabled, preset_key)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,$11)`,
@@ -156,6 +165,7 @@ export function aiUsable(ai: Settings["ai"]) {
   if (ai.apiKey) return true;
   if (ai.provider === "gemini") return !!process.env.GEMINI_API_KEY;
   if (ai.provider === "claude") return !!process.env.ANTHROPIC_API_KEY;
+  if (ai.provider === "nvidia") return !!process.env.NVIDIA_API_KEY;
   return false;
 }
 
@@ -167,10 +177,15 @@ export function hasAiKey(settings: Settings) {
 export async function effectiveAi(ownerId: string): Promise<Settings["ai"] | null> {
   const { settings } = await getSettings(ownerId);
   if (aiUsable(settings.ai)) return settings.ai;
-  const admin = await q1<{ id: string }>("SELECT id FROM users WHERE is_admin ORDER BY created_at LIMIT 1");
-  if (!admin || admin.id === ownerId) return null;
-  const shared = (await getSettings(admin.id)).settings.ai;
-  return aiUsable(shared) ? { ...shared, classify: settings.ai.classify, chat: settings.ai.chat } : null;
+  // The shared setup lives on an admin account. Use the first admin account whose AI is ready.
+  const admins = await q<{ id: string }>("SELECT id FROM users WHERE admin_only AND NOT disabled AND id <> $1 ORDER BY created_at", [ownerId]);
+  for (const admin of admins) {
+    const shared = (await getSettings(admin.id)).settings.ai;
+    if (aiUsable(shared)) return { ...shared, classify: settings.ai.classify, chat: settings.ai.chat };
+  }
+  // Last resort: the server's own free NVIDIA key, so AI works even before anyone adds a key.
+  if (process.env.NVIDIA_API_KEY) return { provider: "nvidia", model: "nvidia/nemotron-3.5-bolt-e4b", classify: settings.ai.classify, chat: settings.ai.chat };
+  return null;
 }
 
 export function isLive(d: Pick<Device, "last_seen_at"> | null | undefined) {
@@ -184,6 +199,8 @@ export async function agentConfig(student: Student) {
     student.owner_id,
   ]);
   const { storage, ai, ...rest } = settings;
+  const owner = await q1<{ account_type: string }>("SELECT account_type FROM users WHERE id = $1", [student.owner_id]);
+  const cloud = storage.provider === "cloudinary" || (await platformStorage()) === "cloudinary";
   const aiOn = !!(await effectiveAi(student.owner_id));
   // Verdicts the parent kept or changed win over whatever the agent has cached.
   const overrides = aiOn
@@ -206,6 +223,7 @@ export async function agentConfig(student: Student) {
       avatar: student.avatar,
       dailyGoalMin: student.daily_goal_min,
       course: student.course ?? "school",
+      studyGoal: student.study_goal ?? null,
       timezone: student.timezone,
     },
     rules: rules.map((r) => ({
@@ -219,6 +237,7 @@ export async function agentConfig(student: Student) {
       idleTimeoutSec: r.idle_timeout_sec,
       priority: r.priority,
     })),
-    settings: { ...rest, storage: { provider: storage.provider === "cloudinary" ? "cloudinary" : "local" } },
+    account: owner?.account_type === "business" ? "business" : "family",
+    settings: { ...rest, storage: { provider: cloud ? "cloudinary" : "local" } },
   };
 }
