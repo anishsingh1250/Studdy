@@ -17,6 +17,14 @@ const EVENT_TYPES = new Set([
   "pip_hidden",
 ]);
 
+/** Run fn over items with at most n in flight. */
+async function pool<T>(items: T[], n: number, fn: (item: T) => Promise<void>) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  }));
+}
+
 type Body = {
   agentVersion?: string;
   status?: Record<string, unknown>;
@@ -41,12 +49,13 @@ export async function POST(req: Request) {
   const pausedRow = await q1<{ paused: boolean }>("SELECT (paused_until IS NOT NULL AND paused_until > now()) AS paused FROM students WHERE id = $1", [student.id]);
   const paused = pausedRow?.paused === true;
 
-  for (const s of paused ? [] : (body.segments ?? []).slice(0, 2000)) {
+  // Saved several at a time: a big backlog (after a day offline) used to take longer than the app waits.
+  await pool(paused ? [] : (body.segments ?? []).slice(0, 2000), 8, async (s) => {
     const id = uuidOrNull(s.id);
     const a = date(s.startedAt);
     const b = date(s.endedAt);
     const state = String(s.state);
-    if (!id || !a || !b || !STATES.has(state) || b < a || a.getTime() > now + 120_000) continue;
+    if (!id || !a || !b || !STATES.has(state) || b < a || a.getTime() > now + 120_000) return;
     await q(
       `INSERT INTO segments (id, student_id, device_id, session_id, started_at, ended_at, state, rule_id, label, tag, app, title, url, domain, active_sec, ai_key, updated_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16, now())
@@ -75,7 +84,7 @@ export async function POST(req: Request) {
       ],
     );
     accepted.segments++;
-  }
+  });
 
   for (const s of paused ? [] : (body.sessions ?? []).slice(0, 200)) {
     const id = uuidOrNull(s.id);

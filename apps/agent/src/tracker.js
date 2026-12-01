@@ -580,7 +580,7 @@ export class Tracker extends EventEmitter {
   collect() {
     const segs = this.segments
       .filter((s) => s.rev !== s.syncedRev)
-      .slice(0, 1500)
+      .slice(0, 300)
       .map((s) => ({
         ref: s,
         rev: s.rev,

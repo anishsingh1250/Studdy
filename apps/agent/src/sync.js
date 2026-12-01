@@ -89,7 +89,7 @@ export class Sync extends EventEmitter {
           awards: batch.awards,
           events: batch.events,
         }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(45000),
       });
       if (res.status === 401) {
         this.emit("unpaired");
