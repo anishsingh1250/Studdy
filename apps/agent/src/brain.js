@@ -48,6 +48,6 @@ export function answer(question, st) {
   if (has("idle", "why paused", "stopped counting")) {
     return "I pause the clock when nobody scrolls, types or moves the mouse for a while. Videos get a longer allowance, and I ask “still there?” first.";
   }
-  if (has("hi", "hello", "hey", "namaste")) return "Hey! I'm Studdy. I count your real study time. Ask me how you're doing.";
+  if (has("hi", "hello", "hey", "namaste")) return "Hiii! I'm Pipo 🐾 I count your real study time. Ask me how you're doing!";
   return "I only know about your study time for now. Try: How am I doing? Next badge? What counts?";
 }

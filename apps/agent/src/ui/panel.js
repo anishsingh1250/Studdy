@@ -46,7 +46,7 @@ function render(s) {
 
   const t = s.today || { totals: {}, focusSec: 0, goalSec: 0 };
   $("hero").innerHTML = heroHTML(t.focusSec);
-  $("q").placeholder = s.aiChat ? "Ask Studdy anything…" : "Ask Studdy…";
+  $("q").placeholder = s.aiChat ? "Talk to Pipo about anything…" : "Ask Pipo…";
   $("mute").textContent = s.mutedUntil > Date.now() ? "Unmute" : "Mute 1h";
   $("sub").textContent = s.business ? "of focused work today," : "of real study today,";
   const gp = t.goalSec ? Math.min(1, t.focusSec / t.goalSec) : 0;
@@ -93,14 +93,14 @@ async function ask(q) {
   if (!q.trim() || asking) return;
   asking = true;
   addMsg(q, "you");
-  const typing = addMsg("Studdy is thinking", "typing");
+  const typing = addMsg("Pipo is thinking", "typing");
   if (latest?.soundsOn) studdySound("think");
   try {
     const a = await clocked.invoke("pip:ask", q);
     const text = typeof a === "string" ? a : a?.text;
     typing.remove();
     addMsg(text || "I lost my train of thought. Ask me again?", "", Date.now(), !!a?.ai);
-    if (latest?.soundsOn) studdySound("chirp");
+    if (latest?.soundsOn) studdyBabble(text || "", "happy");
   } catch {
     typing.remove();
     addMsg("I couldn't answer just now. Try again in a moment.", "");

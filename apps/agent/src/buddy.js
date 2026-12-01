@@ -199,7 +199,7 @@ export class Buddy {
 
   /** Clicked Studdy: a little reaction. */
   boop() {
-    const lines = ["Beep boop! That tickles 😆", "Boop! 👉🤖", "Hi hi! Ask me anything 💬", "I'm Studdy, your little study robot! 🤖", "Wheee! *whirr* 🎈", "Systems happy! Shall we study together? 📚"];
+    const lines = ["Hehe! That tickles 😆", "Boop! 👉🐾", "Hi hi! Pipo is here 💬", "I'm Pipo, your tiny study buddy! 🐾", "Wheee! 🎈", "Bibo! Shall we study together? 📚", "Pipo says hiii 👋"];
     this.say(pick(lines), "happy", "giggle", { local: true });
   }
 }

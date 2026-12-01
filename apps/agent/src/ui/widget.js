@@ -19,6 +19,12 @@ function soundOn() {
 function play(name) {
   if (name && soundOn()) studdySound(name);
 }
+// Pipo babbles along with what it says, in a voice that matches the mood.
+function babble(text, mood) {
+  if (soundOn()) studdyBabble(text, mood);
+}
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const SPECIAL = new Set(["fanfare", "alert", "right", "wrong"]);
 
 function setMood(mood) {
   if (mood === moodKey) return;
@@ -104,7 +110,14 @@ function render(s) {
     const first = lastMsg === null;
     lastMsg = m.id;
     if (!first && Date.now() - m.at < 15000) {
-      play(m.sound ?? (m.mood === "celebrate" ? "fanfare" : null));
+      const voice = ["distraction", "idle", "paused", "celebrate", "happy"].includes(m.mood) ? m.mood : "study";
+      if (SPECIAL.has(m.sound) || m.mood === "celebrate") {
+        play(m.sound && SPECIAL.has(m.sound) ? m.sound : "fanfare");
+        setTimeout(() => babble(m.text, voice), 650);
+      } else if (m.sound === "giggle") {
+        play("giggle");
+        setTimeout(() => babble(m.text, "happy"), 300);
+      } else babble(m.text, voice);
       if (m.mood === "happy" || m.mood === "celebrate") flashMood(m.mood);
       if (m.quiz) quizBubble(m);
       else if (!quizOpen) bubble(m.text, m.mood);
@@ -141,8 +154,8 @@ $("orb").addEventListener("mousemove", () => {
     lastPet = now;
     petStart = 0;
     flashMood("happy");
-    play("giggle");
-    bubble("Hehe, that tickles! 😆", "happy");
+    play("purr");
+    bubble(pick(["Purrr… that feels nice 🥰", "Mmm, more pats please 🐾", "Hehe, Pipo is happy! 💕"]), "happy");
   }
 });
 
@@ -181,10 +194,49 @@ window.addEventListener("mouseup", () => {
     orb.style.animation = "none";
     void orb.offsetWidth;
     orb.style.animation = "boop .45s ease-out";
-    flashMood("happy", 2500);
-    clocked.send("buddy:boop");
+    poke();
   }, 260);
 });
+// Poking Pipo: giggles at first, pouts after a few pokes, and sulks if you keep going (then forgives you).
+let pokes = [];
+let sulkUntil = 0;
+function poke() {
+  const now = Date.now();
+  pokes = pokes.filter((t) => now - t < 8000);
+  pokes.push(now);
+  const n = pokes.length;
+  if (now < sulkUntil) {
+    flashMood("annoyed", 2500);
+    const t = pick(["Hmph! 😤", "Not listening! 🙉", "Nyoo! 💢"]);
+    bubble(t, "annoyed");
+    babble(t + " hmph", "annoyed");
+    return;
+  }
+  if (n >= 6) {
+    sulkUntil = now + 6000;
+    pokes = [];
+    flashMood("annoyed", 6000);
+    const t = "Hmph!! Too many pokes! Pipo is grumpy now 😤💢";
+    bubble(t, "annoyed");
+    babble(t, "annoyed");
+    setTimeout(() => {
+      const f = pick(["…okay, I forgive you 🥺", "Fine… friends again? 🥹", "Hmph… one hug and we're okay 🤗"]);
+      flashMood("happy", 3000);
+      bubble(f, "happy");
+      babble(f, "happy");
+    }, 6500);
+    return;
+  }
+  if (n >= 3) {
+    flashMood("pouty", 2500);
+    const t = pick(["Heyy! That's my nose 😣", "Stop it, hehe… no, really 😖", "Pipo is ticklish!! 🙈", "Why poke? Pipo is studying too 😤"]);
+    bubble(t, "pouty");
+    babble(t, "pouty");
+    return;
+  }
+  flashMood("happy", 2500);
+  clocked.send("buddy:boop");
+}
 $("pill").addEventListener("click", () => clocked.send("panel:toggle"));
 $("bubble").addEventListener("click", () => {
   if (!quizOpen) clocked.send("panel:toggle");
